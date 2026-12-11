@@ -229,7 +229,8 @@ static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i, c
     else if (node->parent == NULL)                          fprintf(stream, " DETACHED");
 
     fprintf(stream, " } | { ");
-    PrintNodeValue(stream, node, table);
+    // TODO:
+    // PrintNodeValue(stream, node, table);
     fprintf(stream, " } |  { <parent> parent = %s } "
                     " | { <left> left = %s "
                     " | <right> right = %s } }\"];\n",

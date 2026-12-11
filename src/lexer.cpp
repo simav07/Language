@@ -9,7 +9,7 @@ P ::= '('E')' | [sin, cos, tg, ctg, exp, ln, arcsin, arccos, arctg] | V | N
 V ::= [A-Za-z_][A-Za-z_0-9]*
 N ::= [-]?['0' - '9']+
 
-G ::= OP$
+G ::= OP+$
 OP = {IF | WHILE | A}';'
 A ::= V '=' E
 E ::= T{[+ -]T}*
@@ -45,52 +45,167 @@ static const OperParams MATH_OPERATIONS[OP_COUNT] = {
                                             {"arcsin", 6}, {"arccos", 6}, {"arctg", 5}, {"exp", 3}
                                         };
 
-#define PRINT_ERROR(tkn) PrintSyntaxError(tkn, __FILE__, __PRETTY_FUNCTION__, __LINE__)
+#define RETURN_ERROR(tkn) ReturnSyntaxError(tkn, __FILE__, __PRETTY_FUNCTION__, __LINE__)
 
 #define CHECK_NODE(tkn, node)  if (!(node)) \
-                                    PRINT_ERROR(tkn)
+                                    RETURN_ERROR(tkn)
 #define SS(tkn) SkipSpaces(tkn)
 
 const size_t MAX_EXPR_LENGTH = 128;
+
+static Token * CreateToken(treeNode_t * node, const size_t pos);
 
 // err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table);
 
 void SkipSpaces(Tokenizer * tkn);
 
+// Get lexemes
+static err_t GetNumber(Tokenizer * tkn);
+static err_t GetLexeme(Tokenizer * tkn);
+static err_t GetVariable(Tokenizer * tkn);
+
+static err_t PushToken(Tokenizer * tkn, const Token * token);
+
 err_t FindOperationId(operValue_t * id, const Tokenizer * tkn);
 
 bool IsOperation(const Tokenizer * tkn);
 
-treeNode_t * GetG(Tokenizer * tkn);
+/*
+err_t GetG(Tokenizer * tkn);
 
-treeNode_t * GetE(Tokenizer * tkn);
-treeNode_t * GetT(Tokenizer * tkn);
-treeNode_t * GetD(Tokenizer * tkn);
-treeNode_t * GetP(Tokenizer * tkn);
-treeNode_t * GetV(Tokenizer * tkn);
+err_t GetE(Tokenizer * tkn);
+err_t GetT(Tokenizer * tkn);
+err_t GetD(Tokenizer * tkn);
+err_t GetP(Tokenizer * tkn);
+err_t GetV(Tokenizer * tkn);
 
-treeNode_t * GetMathF(Tokenizer * tkn);
-treeNode_t * GetN(Tokenizer * tkn);
-
-void PrintSyntaxError(Tokenizer * tkn, const char * file,
+err_t GetMathF(Tokenizer * tkn);
+err_t GetN(Tokenizer * tkn);
+*/
+void ReturnSyntaxError(Tokenizer * tkn, const char * file,
                           const char * function, int line);
 
-err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table) {
+err_t FillTokens(Tokenizer * tkn) {
 
-    ASSERT(buffer);
-    ASSERT(*buffer);
-    ASSERT(newTree);
-    ASSERT(table);
+    ASSERT(tokens);
+    ASSERT(tkn);
+    ASSERT(tkn->buffer);
+    ASSERT((tkn->token_size == 0));
 
-    Tokenizer tkn = {.buffer = buffer, .cursor = 0, .max_size = strlen(*buffer), .table = table};
+    while (**tkn->buffer != FIN_SYM) {
 
-    treeNode_t * result = GetG(&tkn);
-    SS(&tkn);
-    CHECK_NODE(&tkn, result);
+        SS(tkn);
 
-    *newTree = result;
+        const char symbol = **tkn->buffer;
+        const char next_symbol = (tkn->cursor + 1 != tkn->max_size) 
+                                 ? *(*tkn->buffer + 1) : '\0';
 
+        if (isdigit(symbol) || (symbol == '-' && isdigit(next_symbol))) {
+            IS_ERR_OK( GetNumber(tkn) );
+            // ++(*tkn->buffer);
+            // ++tkn->cursor;
+        }
+
+        else {
+            IS_ERR_OK( GetLexeme(tkn) );
+            // ++(*tkn->buffer);
+            // ++tkn->cursor;
+        }
+    }
+    
     return ERR_OK;
+}
+
+static err_t GetNumber(Tokenizer * tkn) {
+
+    ASSERT(tkn);
+    ASSERT(tkn->buffer);
+    ASSERT(*tkn->buffer);
+    ASSERT(number);
+
+    int offset = 0;
+    constValue_t value = 0;
+
+    int count = sscanf(*tkn->buffer, "" CONST_TYPE " %n", &value, &offset);
+    if (count != 1)
+        return ERR_GET_CONST;
+
+    (*tkn->buffer) += offset;
+    tkn->cursor += offset;
+
+    treeNode_t * new_node = CreateNode(NODE_CONST, MakeConstValue(value));
+    if (!new_node) return ERR_CREATE_NODE;
+
+    return SetToken(tkn, new_node);
+}
+
+static err_t GetLexeme(Tokenizer * tkn) {
+
+    ASSERT(tkn);
+    ASSERT(tkn->buffer);
+    ASSERT(*tkn->buffer);
+
+    const char * source_name = *tkn->buffer;
+
+    for (size_t i = 0; i < LEXEME_SIZE; i++) {
+
+        size_t curr_len = LEXEMES[i].length;
+        const char * curr_name = LEXEMES[i].name;
+        ASSERT(curr_name);
+
+        if (strncmp(source_name, curr_name, curr_len) == 0) {
+
+            treeElem_t value  = MakeLexemeValue((LEX_INDEXES)i);
+            treeNode_t * node = CreateNode(NODE_OP, value);
+            if (!node) return ERR_GET_OPER;
+
+            (*tkn->buffer) += curr_len;
+            tkn->cursor  += curr_len;
+
+            return SetToken(tkn, node);
+        }
+    }
+
+    err_t var_stat = GetVariable(tkn);
+    if (var_stat == ERR_OK)
+        return ERR_OK;
+
+    return ERR_GET_VARIABLE;
+}
+
+treeElem_t MakeLexemeValue(LEX_INDEXES index) {
+
+    ASSERT((index > LEX_NONE));
+
+    treeElem_t newValue = {};
+    newValue.opVal = (operValue_t)index;
+    return newValue;
+
+}
+
+static err_t GetVariable(Tokenizer * tkn) {
+
+    ASSERT(tkn);
+    ASSERT(tkn->buffer);
+    ASSERT(*tkn->buffer);
+
+    char * var_name = NULL;
+    int offset = 0;
+
+    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &var_name, &offset);
+    if (count != 1)
+        RETURN_ERROR(tkn);
+
+    *tkn->buffer += offset;
+    tkn->cursor  += offset;
+
+    varId_t newId = 0;
+    if (RegisterVariable(tkn->table, var_name, &newId) != ERR_OK)
+        RETURN_ERROR(tkn);
+
+    treeNode_t * new_node = CreateNode(NODE_VAR, MakeVariableValue(newId));
+
+    return SetToken(tkn, new_node);
 }
 
 err_t TokenizerCtor(Tokenizer * tkn, const char ** source, varTable_t * table) {
@@ -125,7 +240,31 @@ err_t TokenizerDtor(Tokenizer * tkn) {
     return ERR_OK;
 }
 
-err_t PushToken(Tokenizer * tkn, const Token * token) {
+static Token * CreateToken(treeNode_t * node, const size_t pos) {
+
+    ASSERT(node);
+
+    Token * new_token = (Token *)calloc(1, sizeof(Token));
+    if (!new_token) return NULL;
+
+    new_token->node = node;
+    new_token->position = pos;
+
+    return new_token;
+}
+
+err_t SetToken(Tokenizer * tkn, treeNode_t * node) {
+
+    ASSERT(tkn);
+    ASSERT(node);
+
+    Token * new_token = CreateToken(node, tkn->cursor);
+    if (!new_token) return ERR_CREATE_TOKEN;
+
+    return PushToken(tkn, new_token);
+}
+
+static err_t PushToken(Tokenizer * tkn, const Token * token) {
 
     ASSERT(tkn);
     if (tkn->token_size > tkn->token_capacity) return ERR_PUSH_TOKEN;
@@ -146,6 +285,8 @@ err_t PushToken(Tokenizer * tkn, const Token * token) {
     return ERR_OK;
 }
 
+// err_t PopToken()
+
 void SkipSpaces(Tokenizer * tkn) {
 
     ASSERT(tkn);
@@ -153,14 +294,53 @@ void SkipSpaces(Tokenizer * tkn) {
 
     while (isspace(**tkn->buffer)) {
         if (tkn->cursor > tkn->max_size)
-            PRINT_ERROR(tkn);
+            RETURN_ERROR(tkn);
 
         ++(*tkn->buffer);
         ++tkn->cursor;
     }
 }
 
-treeNode_t * GetG(Tokenizer * tkn) {
+void ReturnSyntaxError(Tokenizer * tkn, const char * file,
+                      const char * function, int line) {
+
+    ASSERT(tkn);
+
+    fprintf(stderr, BOLD_RED);
+    fprintf(stderr, "In %s:%d (%s): \nSyntax error!!!\n", file, line, function);
+    fprintf(stderr, "%s\n", *tkn->buffer - tkn->cursor);
+
+    for (size_t i = 0; i < tkn->cursor; i++)
+        fprintf(stderr, "~");
+
+    fprintf(stderr, "^~~~~~~~~~~~\n");
+    fprintf(stderr, RESET);
+    abort();
+}
+
+// -------------------------------------------------------------
+// PARSER
+// -------------------------------------------------------------
+/*
+err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table) {
+
+    ASSERT(buffer);
+    ASSERT(*buffer);
+    ASSERT(newTree);
+    ASSERT(table);
+
+    Tokenizer tkn = {.buffer = buffer, .cursor = 0, .max_size = strlen(*buffer), .table = table};
+
+    treeNode_t * result = GetG(&tkn);
+    SS(&tkn);
+    CHECK_NODE(&tkn, result);
+
+    *newTree = result;
+
+    return ERR_OK;
+}
+
+err_t GetG(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -171,7 +351,7 @@ treeNode_t * GetG(Tokenizer * tkn) {
     CHECK_NODE(tkn, result);
 
     if (**tkn->buffer != FIN_SYM) {
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
     }
 
     ++(*tkn->buffer);
@@ -179,7 +359,7 @@ treeNode_t * GetG(Tokenizer * tkn) {
     return result;
 }
 
-treeNode_t * GetE(Tokenizer * tkn) {
+err_t GetE(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -208,7 +388,7 @@ treeNode_t * GetE(Tokenizer * tkn) {
     return val;
 }
 
-treeNode_t * GetN(Tokenizer * tkn) {
+err_t GetN(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -234,10 +414,14 @@ treeNode_t * GetN(Tokenizer * tkn) {
     if (negative)
         val *= -1;
 
-    return CreateNode(NODE_CONST, MakeConstValue(val));
+    
+    treeNode_t * new_node = CreateNode(NODE_CONST, MakeConstValue(val));
+    if (!new_node) return ERR_CREATE_NODE;
+
+    return SetToken(tkn, new_node);
 }
 
-treeNode_t * GetP(Tokenizer * tkn) {
+err_t GetP(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -250,10 +434,10 @@ treeNode_t * GetP(Tokenizer * tkn) {
         ++tkn->cursor;
         treeNode_t * val = GetE(tkn);
         if (!val)
-            PRINT_ERROR(tkn);
+            RETURN_ERROR(tkn);
 
         if (**tkn->buffer != ')')
-            PRINT_ERROR(tkn);
+            RETURN_ERROR(tkn);
 
         ++(*tkn->buffer);
         ++tkn->cursor;
@@ -269,7 +453,7 @@ treeNode_t * GetP(Tokenizer * tkn) {
     return GetV(tkn);
 }
 
-treeNode_t * GetMathF(Tokenizer * tkn) {
+err_t GetMathF(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -280,10 +464,10 @@ treeNode_t * GetMathF(Tokenizer * tkn) {
     size_t oper_len = 0;
 
     if (FindOperationId(&id, tkn) != ERR_OK)
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     if (id == OP_NONE)
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     oper_len = MATH_OPERATIONS[id].length;
 
@@ -291,13 +475,13 @@ treeNode_t * GetMathF(Tokenizer * tkn) {
     if (!oper) return NULL;
     if (oper->nArgs != 1)
         // Maths functions with 2 args not supported
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     (*tkn->buffer) += oper_len;
     tkn->cursor    += oper_len;
 
     if (**tkn->buffer != '(')
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     ++(*tkn->buffer);
     ++(tkn->cursor);
@@ -311,13 +495,13 @@ treeNode_t * GetMathF(Tokenizer * tkn) {
         return NULL;
 
     if (**tkn->buffer != ')')
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     ++(*tkn->buffer);
     return func;
 }
 
-treeNode_t * GetV(Tokenizer * tkn) {
+err_t GetV(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(tkn->buffer);
@@ -328,19 +512,19 @@ treeNode_t * GetV(Tokenizer * tkn) {
 
     int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &var_name, &offset);
     if (count != 1)
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     *tkn->buffer += offset;
     tkn->cursor  += offset;
 
     varId_t newId = 0;
     if (RegisterVariable(tkn->table, var_name, &newId) != ERR_OK)
-        PRINT_ERROR(tkn);
+        RETURN_ERROR(tkn);
 
     return CreateNode(NODE_VAR, MakeVariableValue(newId));
 }
 
-treeNode_t * GetD(Tokenizer * tkn) {
+err_t GetD(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -354,7 +538,7 @@ treeNode_t * GetD(Tokenizer * tkn) {
         ++(*tkn->buffer);
         ++tkn->cursor;
         treeNode_t * exponent = GetP(tkn);
-        if (!exponent) PRINT_ERROR(tkn);
+        if (!exponent) RETURN_ERROR(tkn);
 
         val = CREATE_DEG(val, exponent);
     }
@@ -362,7 +546,7 @@ treeNode_t * GetD(Tokenizer * tkn) {
     return val;
 }
 
-treeNode_t * GetT(Tokenizer * tkn) {
+err_t GetT(Tokenizer * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -386,7 +570,7 @@ treeNode_t * GetT(Tokenizer * tkn) {
             val = CREATE_MUL(val, val2);
         else {
             if (val2->type == NODE_CONST && val2->value.constVal == 0)
-                PRINT_ERROR(tkn); // Math Error
+                RETURN_ERROR(tkn); // Math Error
             val = CREATE_DIV(val, val2);
         }
     }
@@ -428,19 +612,4 @@ err_t FindOperationId(operValue_t * id, const Tokenizer * tkn) {
     return ERR_FIND_OBJECT;
 }
 
-void PrintSyntaxError(Tokenizer * tkn, const char * file,
-                      const char * function, int line) {
-
-    ASSERT(tkn);
-
-    fprintf(stderr, BOLD_RED);
-    fprintf(stderr, "In %s:%d (%s): \nSyntax error!!!\n", file, line, function);
-    fprintf(stderr, "%s\n", *tkn->buffer - tkn->cursor);
-
-    for (size_t i = 0; i < tkn->cursor; i++)
-        fprintf(stderr, "~");
-
-    fprintf(stderr, "^~~~~~~~~~~~\n");
-    fprintf(stderr, RESET);
-    abort();
-}
+*/

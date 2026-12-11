@@ -249,7 +249,8 @@ void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) 
     fprintf(stream, "\n\t < NODE DUMP >\n");
     fprintf(stream, "Node ptr: %p\n", (const void *)node);
     fprintf(stream, "Value:    ");
-    PrintNodeValue(stream, node, table);
+    // TODO: PRINT VALUE
+    // PrintNodeValue(stream, node, table);
     fprintf(stream, " ");
     
     if (node->isFictitious) 

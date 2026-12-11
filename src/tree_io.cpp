@@ -65,6 +65,7 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
 
     treeNode_t * newRoot = NULL;
     
+    // TODO: MAKETREE
     err_t makeStat = MakeTree(&cursor, &newRoot, table);
 
     if (makeStat != ERR_OK || !newRoot) {
