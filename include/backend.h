@@ -1,13 +1,12 @@
 #ifndef BACKEND_H
 #define BACKEND_H
 
-typedef FunctionTable funcTable_t;
-
 #include "variables.h"
 #include "operations.h"
 #include "colors.h"
 #include "lexer.h"
 #include "parser.h"
+#include "tokens.h"
 
 struct NameTable {
     char ** names;
@@ -37,7 +36,5 @@ struct FunctionTable {
 bool FindIdentifierName(const NameTable * table,
                         const char * name,
                         nameId_t * id);
-
-
 
 #endif

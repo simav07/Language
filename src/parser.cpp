@@ -43,29 +43,31 @@ static const OperParams OPERATIONS[OP_COUNT] = {
 
 const size_t MAX_EXPR_LENGTH = 128;
 
-// err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table);
+struct ExpressionParser {
+    const char ** buffer;
+    size_t cursor;
+    size_t max_size;
+    varTable_t * table;
+};
 
-void SkipSpaces(Tokenizer * tkn);
+void SkipSpaces(ExpressionParser * tkn);
 
-err_t FindOperationId(operValue_t * id, const Tokenizer * tkn);
+err_t FindOperationId(operValue_t * id, const ExpressionParser * tkn);
 
-bool IsOperation(const Tokenizer * tkn);
+bool IsOperation(const ExpressionParser * tkn);
 
-treeNode_t * GetG(Tokenizer * tkn);
+treeNode_t * GetG(ExpressionParser * tkn);
 
-treeNode_t * GetE(Tokenizer * tkn);
-treeNode_t * GetT(Tokenizer * tkn);
-treeNode_t * GetD(Tokenizer * tkn);
-treeNode_t * GetP(Tokenizer * tkn);
-treeNode_t * GetV(Tokenizer * tkn);
-treeNode_t * GetF(Tokenizer * tkn);
-treeNode_t * GetN(Tokenizer * tkn);
+treeNode_t * GetE(ExpressionParser * tkn);
+treeNode_t * GetT(ExpressionParser * tkn);
+treeNode_t * GetD(ExpressionParser * tkn);
+treeNode_t * GetP(ExpressionParser * tkn);
+treeNode_t * GetV(ExpressionParser * tkn);
+treeNode_t * GetF(ExpressionParser * tkn);
+treeNode_t * GetN(ExpressionParser * tkn);
 
-void ReturnSyntaxError(Tokenizer * tkn, const char * file,
+void ReturnSyntaxError(ExpressionParser * tkn, const char * file,
                           const char * function, int line);
-
-err_t TokenizerCtor(Tokenizer * tkn, const char * source);
-err_t TokenizerDtor(Tokenizer * tkn);
 
 err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table) {
 
@@ -74,7 +76,7 @@ err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table) 
     ASSERT(newTree);
     ASSERT(table);
 
-    Tokenizer tkn = {.buffer = buffer, .cursor = 0, .max_size = strlen(*buffer), .table = table};
+    ExpressionParser tkn = {.buffer = buffer, .cursor = 0, .max_size = strlen(*buffer), .table = table};
 
     treeNode_t * result = GetG(&tkn);
     SS(&tkn);
@@ -85,7 +87,7 @@ err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table) 
     return ERR_OK;
 }
 
-void SkipSpaces(Tokenizer * tkn) {
+void SkipSpaces(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -99,7 +101,7 @@ void SkipSpaces(Tokenizer * tkn) {
     }
 }
 
-treeNode_t * GetG(Tokenizer * tkn) {
+treeNode_t * GetG(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -118,7 +120,7 @@ treeNode_t * GetG(Tokenizer * tkn) {
     return result;
 }
 
-treeNode_t * GetE(Tokenizer * tkn) {
+treeNode_t * GetE(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -147,7 +149,7 @@ treeNode_t * GetE(Tokenizer * tkn) {
     return val;
 }
 
-treeNode_t * GetN(Tokenizer * tkn) {
+treeNode_t * GetN(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -176,7 +178,7 @@ treeNode_t * GetN(Tokenizer * tkn) {
     return CreateNode(NODE_CONST, MakeConstValue(val));
 }
 
-treeNode_t * GetP(Tokenizer * tkn) {
+treeNode_t * GetP(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -208,7 +210,7 @@ treeNode_t * GetP(Tokenizer * tkn) {
     return GetV(tkn);
 }
 
-treeNode_t * GetF(Tokenizer * tkn) {
+treeNode_t * GetF(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -256,7 +258,7 @@ treeNode_t * GetF(Tokenizer * tkn) {
     return func;
 }
 
-treeNode_t * GetV(Tokenizer * tkn) {
+treeNode_t * GetV(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(tkn->buffer);
@@ -279,7 +281,7 @@ treeNode_t * GetV(Tokenizer * tkn) {
     return CreateNode(NODE_VAR, MakeVariableValue(newId));
 }
 
-treeNode_t * GetD(Tokenizer * tkn) {
+treeNode_t * GetD(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -301,7 +303,7 @@ treeNode_t * GetD(Tokenizer * tkn) {
     return val;
 }
 
-treeNode_t * GetT(Tokenizer * tkn) {
+treeNode_t * GetT(ExpressionParser * tkn) {
 
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
@@ -335,7 +337,7 @@ treeNode_t * GetT(Tokenizer * tkn) {
     return val;
 }
 
-bool IsOperation(const Tokenizer * tkn) {
+bool IsOperation(const ExpressionParser * tkn) {
 
     ASSERT(tkn);
 
@@ -348,7 +350,7 @@ bool IsOperation(const Tokenizer * tkn) {
     return false;
 }
 
-err_t FindOperationId(operValue_t * id, const Tokenizer * tkn) {
+err_t FindOperationId(operValue_t * id, const ExpressionParser * tkn) {
 
     ASSERT(id);
     ASSERT(tkn);
@@ -367,7 +369,7 @@ err_t FindOperationId(operValue_t * id, const Tokenizer * tkn) {
     return ERR_FIND_OBJECT;
 }
 
-void ReturnSyntaxError(Tokenizer * tkn, const char * file,
+void ReturnSyntaxError(ExpressionParser * tkn, const char * file,
                       const char * function, int line) {
 
     ASSERT(tkn);

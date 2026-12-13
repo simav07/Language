@@ -10,7 +10,8 @@
 #include "../debug.h"
 #include "../colors.h"
 #include "../errors.h"
-#include "../tokens.h"
+
+struct VarTable;
 
 #define NULL_CHILD  "#"
 
@@ -74,6 +75,26 @@ enum NODE_LEXEME {
     LEX_EXP,
 
     LEX_NONE,
+};
+
+enum KeyTypes {
+    KW_IF,
+    KW_WHILE,
+    KW_FOR,
+    KW_VAR,
+    KW_ELSE,
+    KW_RETURN,
+    KW_FUNC,
+
+    KW_UNKNOWN,
+};
+
+enum SeparatorTypes {
+    SEP_LPAREN,
+    SEP_RPAREN,
+    SEP_SEMICOLON,
+
+    SEP_UNKNOWN,
 };
 
 typedef double         constValue_t;

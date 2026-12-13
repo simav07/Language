@@ -1,7 +1,5 @@
-// #ifndef PARSER_H
-#define PARSER_H
-
-typedef LexerState lexStat_t;
+#ifndef LEXER_H
+#define LEXER_H
 
 #include "tree/tree.h"
 #include "variables.h"
@@ -13,20 +11,10 @@ struct Lexeme {
     const size_t length;
 };
 
-enum LexerState {
-    WAIT_ALL,
-
-    READ_NUMBER,
-    READ_IDENTIFIER,
-    READ_OPERATOR,
-    READ_SEPARATOR,
-
-    STATE_END,
-    STATE_ERROR,
-};
-
-err_t TokenizerCtor(Tokenizer * tkn, const char ** source, varTable_t * table);
+err_t TokenizerCtor(Tokenizer * tkn, const char ** source, NameTable * table);
 err_t TokenizerDtor(Tokenizer * tkn);
+
+void RunTokenizer(Tokenizer * tkn);
 
 err_t FillTokens(Tokenizer * tkn);
 
@@ -36,4 +24,4 @@ treeElem_t SetLexemeValue(NODE_LEXEME index);
 
 err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table);
 
-// #endif // PARSER_H
+#endif // LEXER_H

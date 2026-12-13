@@ -1,6 +1,22 @@
 #ifndef TOKENS_H
 #define TOKENS_H
 
+#include "tree/tree.h"
+
+struct NameTable;
+
+enum LexerState {
+    WAIT_ALL,
+
+    READ_NUMBER,
+    READ_IDENTIFIER,
+    READ_OPERATOR,
+    READ_SEPARATOR,
+
+    STATE_END,
+    STATE_ERROR,
+};
+
 struct Token {
     treeNode_t * node;
     size_t position;
@@ -11,9 +27,9 @@ struct Tokenizer {
     size_t cursor;
     size_t max_size;
 
-    varTable_t * table; // TODO: it is name table
+    NameTable * table; // TODO: it is name table
     
-    lexStat_t state;
+    LexerState state;
     
     Token * tokens;
     size_t token_size;
@@ -23,18 +39,6 @@ struct Tokenizer {
 // ---------------------------
 // KEYWORDS
 // ---------------------------
-
-enum KeyTypes {
-    KW_IF,
-    KW_WHILE,
-    KW_FOR,
-    KW_VAR,
-    KW_ELSE,
-    KW_RETURN,
-    KW_FUNC,
-
-    KW_UNKNOWN,
-};
 
 struct Keyword {
     const char * name;
@@ -56,14 +60,6 @@ const size_t KEYWORDS_SIZE = sizeof(KEYWORDS) / sizeof(Keyword);
 // -------------------------------------
 // SEPARATORS
 // -------------------------------------
-
-enum SeparatorTypes {
-    SEP_LPAREN,
-    SEP_RPAREN,
-    SEP_SEMICOLON,
-    
-    SEP_UNKNOWN,
-};
 
 struct Separator {
     const char symbol;

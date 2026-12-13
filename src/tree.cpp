@@ -9,12 +9,6 @@ err_t NodeVerify(const treeNode_t * node) {
     treeNode_t * left   = node->left;
     treeNode_t * right  = node->right;
 
-    if (node->type != NODE_CONST && node->type != NODE_VAR &&
-        node->type != NODE_OP && node->type != NODE_NONE) return ERR_SET_DATA;
-    if (node->type == NODE_OP && !GetOperationInfo(node->value.opVal)) return ERR_OP;
-    // TODO: REFACT
-    // if (node->type == NODE_VAR && !GetVarName(node->value.varVal)) return ERR_VALUE;
-
     if (left == right && left != NULL)      return ERR_CHILDS;
     if (node->isFictitious && 
         (left != NULL && right != NULL))    return ERR_FICT;
