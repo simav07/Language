@@ -1,34 +1,6 @@
-/*
-{16 + 3 * 2}
-
-G ::= E$
-E ::= T{[+ -]T}*
-T ::= D{[* /]D}*
-D ::= P{^P}?
-P ::= '('E')' | [sin, cos, tg, ctg, exp, ln, arcsin, arccos, arctg] | V | N
-V ::= [A-Za-z_][A-Za-z_0-9]*
-N ::= [-]?['0' - '9']+
-
-G ::= OP+$
-OP = {IF | WHILE | A}';'
-A ::= V '=' E
-E ::= T{[+ -]T}*
-T ::= D{[* /]D}*
-D ::= P{^P}?
-P ::= '('E')' | [sin, cos, tg, ctg, exp, ln, arcsin, arccos, arctg] | V | N
-V ::= [A-Za-z_][A-Za-z_0-9]*
-N ::= [-]?['0' - '9']+
-
-Эзотерические языки программирования (Шекспир)
-*/
-
 #include <ctype.h>
-#include "../include/diff.h"
-#include "../include/variables.h"
-#include "../include/operations.h"
-#include "../include/colors.h"
-#include "../include/lexer.h"
-#include "../include/tree/tree.h"
+
+#include "../include/backend.h"
 
 struct OperParams {
     const char * name;
@@ -39,16 +11,16 @@ const char FIN_SYM = '$';
 
 const size_t MIN_TOKENS_QUANTITY = 20;
 
-static const OperParams MATH_OPERATIONS[OP_COUNT] = {
-                                            {"ln", 2}, {"+", 1}, {"-", 1}, {"*", 1}, {"/", 1}, 
-                                            {"^", 1}, {"sin", 3}, {"cos", 3}, {"tg", 2}, {"ctg", 3},
-                                            {"arcsin", 6}, {"arccos", 6}, {"arctg", 5}, {"exp", 3}
-                                        };
-
 #define RETURN_ERROR(tkn) ReturnSyntaxError(tkn, __FILE__, __PRETTY_FUNCTION__, __LINE__)
 
 #define CHECK_NODE(tkn, node)  if (!(node)) \
                                     RETURN_ERROR(tkn)
+
+#define TKN_ASSERT(tkn) ASSERT(tkn);            \
+                        ASSERT(tkn->buffer);    \
+                        ASSERT(*tkn->buffer);   \
+                        ASSERT(tkn->tokens); 
+
 #define SS(tkn) SkipSpaces(tkn)
 
 const size_t MAX_EXPR_LENGTH = 128;
@@ -60,15 +32,17 @@ static Token * CreateToken(treeNode_t * node, const size_t pos);
 void SkipSpaces(Tokenizer * tkn);
 
 // Get lexemes
-static err_t GetNumber(Tokenizer * tkn);
-static err_t GetLexeme(Tokenizer * tkn);
-static err_t GetVariable(Tokenizer * tkn);
+static void ReadNumber(Tokenizer * tkn);
+static void ReadIdentifier(Tokenizer * tkn);
+static void ReadOperator(Tokenizer * tkn);
+static void GetKeyword(Tokenizer * tkn, treeNode_t ** node, KeyTypes key_type);
+static void GetIdentifier(Tokenizer * tkn, const char * name);
 
 static err_t PushToken(Tokenizer * tkn, const Token * token);
 
 err_t FindOperationId(operValue_t * id, const Tokenizer * tkn);
 
-bool IsOperation(const Tokenizer * tkn);
+static bool IsOperator(const char * word);
 
 /*
 err_t GetG(Tokenizer * tkn);
@@ -85,127 +59,285 @@ err_t GetN(Tokenizer * tkn);
 void ReturnSyntaxError(Tokenizer * tkn, const char * file,
                           const char * function, int line);
 
-err_t FillTokens(Tokenizer * tkn) {
+void RunTokenizer(Tokenizer * tkn) {
 
-    ASSERT(tokens);
-    ASSERT(tkn);
-    ASSERT(tkn->buffer);
-    ASSERT((tkn->token_size == 0));
+    TKN_ASSERT(tkn);
 
-    while (**tkn->buffer != FIN_SYM) {
+    tkn->state = WAIT_ALL;
 
-        SS(tkn);
+    while ( tkn->state != STATE_END &&
+            tkn->state != STATE_ERROR ) {
 
-        const char symbol = **tkn->buffer;
-        const char next_symbol = (tkn->cursor + 1 != tkn->max_size) 
-                                 ? *(*tkn->buffer + 1) : '\0';
+        switch(tkn->state) {
 
-        if (isdigit(symbol) || (symbol == '-' && isdigit(next_symbol))) {
-            IS_ERR_OK( GetNumber(tkn) );
-            // ++(*tkn->buffer);
-            // ++tkn->cursor;
+            case (WAIT_ALL):
+                WaitAll(tkn);
+                break;
+
+            case (READ_IDENTIFIER):
+                ReadIdentifier(tkn);
+                break;
+
+            case (READ_OPERATOR):
+                ReadOperator(tkn);
+                break;
+
+            case (READ_NUMBER):
+                ReadNumber(tkn);
+                break;
+
+            case (STATE_ERROR): RETURN_ERROR(tkn);
+            
+            case (STATE_END):   return;
+
+            default: ASSERT(0);
         }
 
-        else {
-            IS_ERR_OK( GetLexeme(tkn) );
-            // ++(*tkn->buffer);
-            // ++tkn->cursor;
-        }
     }
-    
-    return ERR_OK;
 }
 
-static err_t GetNumber(Tokenizer * tkn) {
+// ----------------------------------------------
+// States
+// ----------------------------------------------
 
-    ASSERT(tkn);
-    ASSERT(tkn->buffer);
-    ASSERT(*tkn->buffer);
-    ASSERT(number);
+static void WaitAll(Tokenizer * tkn) {
 
-    int offset = 0;
-    constValue_t value = 0;
+    TKN_ASSERT(tkn);
 
-    int count = sscanf(*tkn->buffer, "" CONST_TYPE " %n", &value, &offset);
-    if (count != 1)
-        return ERR_GET_CONST;
+    const char * curr_lexeme = *tkn->buffer;
 
-    (*tkn->buffer) += offset;
-    tkn->cursor += offset;
-
-    treeNode_t * new_node = CreateNode(NODE_CONST, MakeConstValue(value));
-    if (!new_node) return ERR_CREATE_NODE;
-
-    return SetToken(tkn, new_node);
-}
-
-static err_t GetLexeme(Tokenizer * tkn) {
-
-    ASSERT(tkn);
-    ASSERT(tkn->buffer);
-    ASSERT(*tkn->buffer);
-
-    const char * source_name = *tkn->buffer;
-
-    for (size_t i = 0; i < LEXEME_SIZE; i++) {
-
-        size_t curr_len = LEXEMES[i].length;
-        const char * curr_name = LEXEMES[i].name;
-        ASSERT(curr_name);
-
-        if (strncmp(source_name, curr_name, curr_len) == 0) {
-
-            treeElem_t value  = MakeLexemeValue((LEX_INDEXES)i);
-            treeNode_t * node = CreateNode(NODE_OP, value);
-            if (!node) return ERR_GET_OPER;
-
-            (*tkn->buffer) += curr_len;
-            tkn->cursor  += curr_len;
-
-            return SetToken(tkn, node);
-        }
+    if (isdigit(*curr_lexeme)) {
+        tkn->state = READ_NUMBER;
+        return;
     }
 
-    err_t var_stat = GetVariable(tkn);
-    if (var_stat == ERR_OK)
-        return ERR_OK;
+    if (IsOperator(curr_lexeme)) {
+        tkn->state = READ_OPERATOR;
+        return;
+    }
 
-    return ERR_GET_VARIABLE;
+    if (isalpha(*curr_lexeme)) {
+        tkn->state = READ_IDENTIFIER;
+        return;
+    }
+
+    if (*curr_lexeme == FIN_SYM) {
+        tkn->state = STATE_END;
+        return;
+    }
+
+    tkn->state = STATE_ERROR;
 }
 
-treeElem_t MakeLexemeValue(LEX_INDEXES index) {
+static void ReadIdentifier(Tokenizer * tkn) {
 
-    ASSERT((index > LEX_NONE));
+    TKN_ASSERT(tkn);
 
-    treeElem_t newValue = {};
-    newValue.opVal = (operValue_t)index;
-    return newValue;
-
-}
-
-static err_t GetVariable(Tokenizer * tkn) {
-
-    ASSERT(tkn);
-    ASSERT(tkn->buffer);
-    ASSERT(*tkn->buffer);
-
-    char * var_name = NULL;
+    char * name = NULL;
     int offset = 0;
 
-    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &var_name, &offset);
+    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &name, &offset);
     if (count != 1)
         RETURN_ERROR(tkn);
 
     *tkn->buffer += offset;
     tkn->cursor  += offset;
 
+    treeNode_t * new_node = NULL;
+
+    KeyTypes key_type = FindKeyword(name);
+
+    if (key_type != KW_UNKNOWN) {
+        GetKeyword(tkn, &new_node, key_type);
+        return;
+    }
+
     varId_t newId = 0;
-    if (RegisterVariable(tkn->table, var_name, &newId) != ERR_OK)
+    // nameId_t newId = 0;
+    
+    // TODO:
+    // err_t reg_stat = RegisterIdentifier(tkn->table, name, &newId);
+    // if (reg_stat != ERR_OK)
+    //    RETURN_ERROR(tkn);
+    // if (reg_stat == ERR_ALREADY_DONE)
+    //    return;
+    // new_node = CreateNode(NODE_IDENTIFIER, MakeIdentifyValue(newId));
+    // if (!new_node)
+    //    RETURN_ERROR(tkn);
+    
+    if (RegisterVariable(tkn->table, name, &newId) != ERR_OK)
         RETURN_ERROR(tkn);
 
-    treeNode_t * new_node = CreateNode(NODE_VAR, MakeVariableValue(newId));
+    new_node = CreateNode(NODE_VAR, MakeVariableValue(newId));
 
-    return SetToken(tkn, new_node);
+    err_t set_state = SetToken(tkn, new_node);
+
+    if (set_state != ERR_OK)
+        tkn->state = STATE_ERROR;
+    else
+        tkn->state = WAIT_ALL;
+}
+
+static void GetIdentifier(Tokenizer * tkn, const char * name) {
+
+    TKN_ASSERT(tkn);
+    ASSERT(name);
+
+    nameId_t newId = 0;
+
+    err_t reg_stat = RegisterIdentifier(tkn->table, name, &newId);
+    if (reg_stat != ERR_OK)
+       RETURN_ERROR(tkn);
+    if (reg_stat == ERR_ALREADY_DONE)
+       return;
+
+    treeNode_t * new_node = CreateNode(NODE_IDENTIFIER, MakeIdentifyValue(newId));
+    if (!new_node)
+       RETURN_ERROR(tkn);
+
+    err_t set_state = SetToken(tkn, new_node);
+
+    if (set_state != ERR_OK)
+        tkn->state = STATE_ERROR;
+    else
+        tkn->state = WAIT_ALL;
+}
+
+static void ReadOperator(Tokenizer * tkn) {
+
+    TKN_ASSERT(tkn);
+
+    const char * word = *tkn->buffer;
+
+    operValue_t opId = OP_NONE;
+
+    for (size_t i = 0; i < OPERATORS_SIZE; i++) {
+        if (strcmp(word, OPERATORS[i].name) == 0)
+            opId = OPERATORS[i].type;
+            break;
+    }
+
+    treeNode_t * new_node = CreateNode(NODE_OP, MakeOperValue(opId));
+    if (!new_node) {
+        tkn->state = STATE_ERROR;
+        return;
+    }
+
+    tkn->state = WAIT_ALL;
+    if (SetToken(tkn, new_node) != ERR_OK)
+        tkn->state = STATE_ERROR;
+}
+
+static void ReadNumber(Tokenizer * tkn) {
+
+    ASSERT(tkn);
+    ASSERT(tkn->buffer);
+    ASSERT(*tkn->buffer);
+    ASSERT(tkn->tokens);
+
+    int offset = 0;
+    constValue_t value = 0;
+
+    int count = sscanf(*tkn->buffer, "" CONST_TYPE " %n",
+                                        &value, &offset);
+    if (count != 1) {
+        tkn->state = STATE_ERROR;
+        return;
+    }
+
+    (*tkn->buffer) += offset;
+    tkn->cursor += offset;
+
+    treeNode_t * new_node = CreateNode(NODE_CONST, MakeConstValue(value));
+    if (!new_node) {
+        tkn->state = STATE_ERROR;
+        return;
+    }
+
+    err_t set_stat = SetToken(tkn, new_node);
+    if (set_stat != ERR_OK)
+        tkn->state = STATE_ERROR;
+}
+
+static void GetKeyword(Tokenizer * tkn, treeNode_t ** node, KeyTypes key_type) {
+
+    TKN_ASSERT(tkn);
+    ASSERT(node);
+
+    treeNode_t * new_node = CreateNode(NODE_KEYWORD, MakeKeyValue(key_type));
+    tkn->state = WAIT_ALL;
+
+    if (!new_node) {
+        tkn->state = STATE_ERROR;
+        return;
+    }
+}
+
+// -----------------------------------------------------------
+// GETTERS
+// -----------------------------------------------------------
+
+KeyTypes FindKeyword(const char * word) {
+
+    ASSERT(word);
+
+    for (size_t i = 0; i < KEYWORDS_SIZE; i++) {
+        if (strcmp(word, KEYWORDS[i].name) == 0)
+            return KEYWORDS[i].type;
+    }
+
+    return KW_UNKNOWN;
+}
+
+SeparatorTypes FindSeparator(const char symbol) {
+
+    switch (symbol) {
+        case ('('): return SEP_LPAREN;
+        case (')'): return SEP_RPAREN;
+        case (';'): return SEP_SEMICOLON;
+
+        default:    return SEP_UNKNOWN;
+    }
+}
+
+static bool IsOperator(const char * word) {
+
+    ASSERT(word);
+
+    for (size_t i = 0; i < OPERATORS_SIZE; i++) {
+        if (strcmp(word, OPERATORS[i].name) == 0)
+            return true;
+    }
+
+    return false;
+}
+
+err_t RegisterIdentifier(NameTable * table, const char * name, nameId_t * id) {
+
+    ASSERT(table);
+    ASSERT(table->variables);
+    // VarTableVerify();
+
+    if (FindIdentifierName(table, name, id) == ERR_OK) return ERR_ALREADY_DONE;
+
+    if (table->size == table->capacity) {
+        if (table->capacity > SIZE_MAX / 2) return ERR_MEMORY;
+        size_t capacity = table->capacity * 2;
+        char * new_table = (char *)realloc(table->names, capacity * sizeof(char *));
+        if (!new_table) return ERR_MEMORY;
+
+        *table->names = new_table;
+        table->capacity = capacity;
+    }
+
+    char * nameCopy = strdup(name);
+    if (!nameCopy) return ERR_MEMORY;
+
+    table->names[table->size] = nameCopy;
+    *id = table->size;
+    table->size++;
+
+    return ERR_OK;
 }
 
 err_t TokenizerCtor(Tokenizer * tkn, const char ** source, varTable_t * table) {
@@ -507,10 +639,10 @@ err_t GetV(Tokenizer * tkn) {
     ASSERT(tkn->buffer);
     ASSERT(*tkn->buffer);
 
-    char * var_name = NULL;
+    char * name = NULL;
     int offset = 0;
 
-    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &var_name, &offset);
+    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &name, &offset);
     if (count != 1)
         RETURN_ERROR(tkn);
 
@@ -518,7 +650,7 @@ err_t GetV(Tokenizer * tkn) {
     tkn->cursor  += offset;
 
     varId_t newId = 0;
-    if (RegisterVariable(tkn->table, var_name, &newId) != ERR_OK)
+    if (RegisterVariable(tkn->table, name, &newId) != ERR_OK)
         RETURN_ERROR(tkn);
 
     return CreateNode(NODE_VAR, MakeVariableValue(newId));

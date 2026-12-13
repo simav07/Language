@@ -10,6 +10,7 @@
 #include "../debug.h"
 #include "../colors.h"
 #include "../errors.h"
+#include "../tokens.h"
 
 #define NULL_CHILD  "#"
 
@@ -18,8 +19,14 @@
 
 enum NODE_TYPES {
     NODE_OP,
-    NODE_VAR,
     NODE_CONST,
+    NODE_IDENTIFIER,
+    NODE_SEPARATOR,
+    NODE_KEYWORD,
+    
+    NODE_VAR,
+    NODE_FUNC,
+
     NODE_NONE,
 };
 
@@ -45,16 +52,45 @@ enum NODE_OPER {
     OP_NONE,
 };
 
+enum NODE_LEXEME {
+
+    LEX_LBRACKET,
+    LEX_RBRACKET,
+    LEX_IF,
+    LEX_WHILE,
+    LEX_LN,
+    LEX_ADD,
+    LEX_SUB,
+    LEX_MUL,
+    LEX_DIV,
+    LEX_POW,
+    LEX_SIN,
+    LEX_COS,
+    LEX_TG,
+    LEX_CTG,
+    LEX_ARCSIN,
+    LEX_ARCCOS,
+    LEX_ARCTG,
+    LEX_EXP,
+
+    LEX_NONE,
+};
+
 typedef double         constValue_t;
 typedef ssize_t        varId_t;
-typedef enum NODE_OPER operValue_t;
-
-struct VarTable;
+typedef ssize_t        funcId_t;
+typedef NODE_OPER      operValue_t;
+typedef KeyTypes       keyValue_t;
+typedef size_t         nameId_t;
+typedef SeparatorTypes sepValue_t;
 
 union NodeValue {
     constValue_t constVal;
     varId_t      varVal;
     operValue_t  opVal;
+    nameId_t     nameId;
+    keyValue_t   keyVal;
+    sepValue_t   sepVal;
 };
 
 typedef union NodeValue treeElem_t;
@@ -129,7 +165,9 @@ treeNode_t * CopySubTree(const treeNode_t * node);
 treeElem_t MakeConstValue(constValue_t value);
 treeElem_t MakeVariableValue(varId_t value);
 treeElem_t MakeOperValue(operValue_t value);
-
+treeElem_t MakeSepValue(sepValue_t value);
+treeElem_t MakeKeyValue(keyValue_t value);
+treeElem_t MakeIdentifyValue(nameId_t value);
 
 bool IsPoison(enum NODE_TYPES type);
 bool IsRoot  (const treeNode_t * node);

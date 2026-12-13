@@ -299,16 +299,32 @@ treeElem_t MakeConstValue(constValue_t value) {
 }
 
 treeElem_t MakeVariableValue(varId_t value) {
-
     treeElem_t newValue = {};
     newValue.varVal = value;
     return newValue;
 }
 
 treeElem_t MakeOperValue(operValue_t value) {
-
     treeElem_t newValue = {};
     newValue.opVal = value;
+    return newValue;
+}
+
+treeElem_t MakeSepValue(sepValue_t value) {
+    treeElem_t newValue = {};
+    newValue.sepVal = value;
+    return newValue;
+}
+
+treeElem_t MakeKeyValue(keyValue_t value) {
+    treeElem_t newValue = {};
+    newValue.keyVal = value;
+    return newValue;
+}
+
+treeElem_t MakeIdentifyValue(nameId_t value) {
+    treeElem_t newValue = {};
+    newValue.nameId = value;
     return newValue;
 }
 

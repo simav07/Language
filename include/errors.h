@@ -58,12 +58,8 @@ enum ERRORS {
     ERR_GET_VARIABLE,
     ERR_GET_OPER,
 
-    END,
-    CONTINUE,
-    ERROR,
-    DEFINITION,
-    MENU,
-    DIFFERENCE,
+    ERR_ALREADY_DONE,
+    ERR_KEYWORD,
 };
 
 #endif

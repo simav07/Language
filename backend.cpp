@@ -1,5 +1,4 @@
-#include "include/parser.h"
-#include "include/lexer.h"
+#include "include/backend.h"
 
 int main() {
 
@@ -28,4 +27,22 @@ int main() {
 
     TokenizerDtor(&tkn);
     TreeDtor(&tree);
+}
+
+bool FindIdentifierName(const NameTable * table,
+                        const char * name,
+                        nameId_t * id) {
+
+    ASSERT(table);
+    ASSERT(name);
+    ASSERT(id);
+
+    for (size_t i = 0; i < table->size; i++) {
+        if (strcmp(name, table->names[i]) == 0) {
+            *id = i;
+            return true;
+        }
+    }
+
+    return false;
 }
