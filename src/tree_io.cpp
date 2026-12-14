@@ -1,14 +1,14 @@
 #include "../include/tree/tree_io.h"
 #include "../include/file_io.h"
 #include "../include/operations.h"
-#include "../include/variables.h"
+// #include "../include/variables.h"
 #include "../include/lexer.h"
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
 static err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
 
-void PrintTreePrefix(FILE * stream, const treeNode_t * node, const varTable_t * table) {
+void PrintTreePrefix(FILE * stream, const treeNode_t * node, const NameTable * table) {
 
     ASSERT(stream);
     ASSERT(node);
@@ -32,14 +32,15 @@ void PrintTreeInfix(FILE * stream, const treeNode_t * node, const varTable_t * t
     ASSERT(node);
 
     fprintf(stream, "(");
+    ASSERT(0); // FIXME:
+    // if (node->left) PrintTreePrefix(stream, node->left, table);
+    // else            fprintf(stream, NULL_CHILD);
     
-    if (node->left) PrintTreePrefix(stream, node->left, table);
-    else            fprintf(stream, NULL_CHILD);
-    
-    PrintNodeValue(stream, node, table);
+    // FIXME: !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    // PrintNodeValue(stream, node, table);
 
-    if (node->right) PrintTreePrefix(stream, node->right, table);
-    else             fprintf(stream, NULL_CHILD);
+    // if (node->right) PrintTreePrefix(stream, node->right, table);
+    // else             fprintf(stream, NULL_CHILD);
 
     fprintf(stream, ")");
 
@@ -66,17 +67,17 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
     treeNode_t * newRoot = NULL;
     
     // TODO: MAKETREE
-    err_t makeStat = MakeTree(&cursor, &newRoot, table);
+    // err_t makeStat = MakeTree(&cursor, &newRoot, table);
 
-    if (makeStat != ERR_OK || !newRoot) {
-        if (newRoot) {
-            newRoot->parent = NULL;
-            DeleteSubTree(newRoot);
-        }
-
-        free(buffer);
-        return ERR_RESTORE;
-    }
+    // if (makeStat != ERR_OK || !newRoot) {
+    //     if (newRoot) {
+    //         newRoot->parent = NULL;
+    //         DeleteSubTree(newRoot);
+    //     }
+// 
+    //     free(buffer);
+    //     return ERR_RESTORE;
+    // }
 
     tree->ficPointer->left = newRoot;
 
@@ -100,7 +101,7 @@ err_t FillBuffer(const char * filename, char ** buffer) {
 }
 
 // const char * buffer = "(30(10##)(20##))";
-/*
+
 err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree, varTable_t * table) {
 
     ASSERT(buffer);
@@ -161,7 +162,6 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree,
     ASSERT(*buffer);
     return ERR_RESTORE;
 } 
-*/
 
 const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data, varTable_t * table) {
 
@@ -273,26 +273,36 @@ static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
     return ERR_GET_OP;
 }
 
-void PrintNodeValue(FILE * stream, const treeNode_t * node, const varTable_t * table) {
+void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * table) {
 
     ASSERT(stream);
-    ASSERT(node);
+    ASSERT(node);  // TODO: add ""
 
     switch (node->type) {
 
-        case (NODE_CONST): fprintf(stream, "%lg",    node->value.constVal);  break;
-        case (NODE_VAR): {
-            const char * name = GetVarName(node->value.varVal, table);
-            fprintf(stream, "%s", name ? name : "INVALID_VAR");
+        case (NODE_CONST):
+            fprintf(stream, "%lg", node->value.constVal);
             break;
-        }
-        case (NODE_OP): {
-            const Operation * oper = GetOperationInfo(node->value.opVal);
-            fprintf(stream, "%s", oper ? oper->symbol : "INVALID_OP");
+
+        case (NODE_IDENTIFIER): {
+            
+            fprintf(stream, "%s", table->names[node->value.nameId].name);
             break;
         }
 
-        case (NODE_NONE): fprintf(stream, "NONE"); break;
-        default:          fprintf(stream, "INVALID_TYPE"); break;
+        case (NODE_KEYWORD):
+            fprintf(stream, "%s", KEYWORDS[node->value.keyVal].name);
+            break;
+
+        case (NODE_OP):
+            fprintf(stream, "%s", OPERATORS[node->value.opVal].name);
+            break;
+
+        case (NODE_SEPARATOR):
+            fprintf(stream, "%c", SEPARATORS[node->value.sepVal].symbol);
+            break;
+
+        default:
+            fprintf(stream, "INVALID_TYPE"); break;
     }
 }

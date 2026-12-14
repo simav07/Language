@@ -48,8 +48,6 @@ SeparatorTypes FindSeparator(const char symbol);
 
 err_t FindOperationId(operValue_t * id, const Tokenizer * tkn);
 
-err_t RegisterIdentifier(NameTable * table, const char * name, nameId_t * id);
-
 static bool IsSeparator(const char symbol);
 static bool IsOperator(const char * word);
 
@@ -182,7 +180,7 @@ static void GetIdentifier(Tokenizer * tkn, const char * name) {
 
     nameId_t newId = 0;
 
-    err_t reg_stat = RegisterIdentifier(tkn->table, name, &newId);
+    err_t reg_stat = RegisterName(tkn->table, name, &newId);
     if (reg_stat != ERR_OK)
        RETURN_ERROR(tkn);
 
@@ -357,7 +355,7 @@ static bool IsOperator(const char * word) {
     return false;
 }
 
-err_t RegisterIdentifier(NameTable * table, const char * name, nameId_t * id) {
+err_t RegisterName(NameTable * table, const char * name, nameId_t * id) {
 
     ASSERT(table);
 
@@ -366,7 +364,7 @@ err_t RegisterIdentifier(NameTable * table, const char * name, nameId_t * id) {
     if (table->size == table->capacity) {
         if (table->capacity > SIZE_MAX / sizeof(*table->names) / 2) return ERR_MEMORY;
         size_t capacity = table->capacity * 2;
-        char ** new_table = (char **)realloc(table->names, capacity * sizeof(*table->names));
+        Name * new_table = (Name *)realloc(table->names, capacity * sizeof(Name));
         if (!new_table) return ERR_MEMORY;
 
         table->names = new_table;
@@ -375,8 +373,9 @@ err_t RegisterIdentifier(NameTable * table, const char * name, nameId_t * id) {
 
     char * nameCopy = strdup(name);
     if (!nameCopy) return ERR_MEMORY;
+    Name new_name = {.name = nameCopy};
 
-    table->names[table->size] = nameCopy;
+    table->names[table->size] = new_name;
     *id = table->size;
     table->size++;
 

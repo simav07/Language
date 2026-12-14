@@ -32,6 +32,7 @@ enum NODE_TYPES {
 };
 
 enum NODE_OPER {
+    OP_ASSIGN,
     OP_LN,
 
     OP_ADD,
@@ -93,6 +94,10 @@ enum SeparatorTypes {
     SEP_LPAREN,
     SEP_RPAREN,
     SEP_SEMICOLON,
+
+    SEP_LBRACE,
+    SEP_RBRACE,
+    SEP_COMMA,
 
     SEP_UNKNOWN,
 };

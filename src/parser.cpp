@@ -1,22 +1,66 @@
-#include "../include/parser.h"
+#include "../include/backend.h"
 
 /*
-{16 + 3 * 2}
 
-G ::= E$
-E ::= T{[+ -]T}*
-T ::= D{[* /]D}*
-D ::= P{^P}?
-P ::= '('E')' | [sin, cos, tg, ctg, exp, ln, arcsin, arccos, arctg] | V | N
-V ::= [A-Za-z_][A-Za-z_0-9]*
-N ::= [-]?['0' - '9']+
+G      ::= OP+ $
 
-Эзотерические языки программирования (Шекспир)
-ded32.ru Даня Байгушев - трансляция
+OP     ::= VAR ';'
+         | A ';'
+         | IF
+         | WHILE
+         | FUNC
+         | RET ';'
+         | CALL ';'
+
+VAR    ::= 'var' V '=' E
+A      ::= V '=' E
+
+IF     ::= 'if' '(' E ')' BLOCK ['else' BLOCK]
+WHILE  ::= 'while' '(' E ')' BLOCK
+BLOCK  ::= '{' OP* '}'
+
+FUNC   ::= 'func' V '(' PARAMS ')' (';' | BLOCK)
+PARAMS ::= [V {',' V}*]
+CALL   ::= V '(' ARGS ')'
+ARGS   ::= [E {',' E}*]
+RET    ::= 'return' E
+
+E      ::= T {('+' | '-') T}*
+T      ::= D {('*' | '/') D}*
+D      ::= P ['^' D]
+
+P      ::= '(' E ')'
+         | MATH '(' E ')'
+         | CALL
+         | V
+         | N
+
+MATH   ::= 'sin' | 'cos' | 'tg' | 'ctg'
+         | 'exp' | 'ln'
+         | 'arcsin' | 'arccos' | 'arctg'
+
+V      ::= [A-Za-z_][A-Za-z_0-9]*
+N      ::= '-'?[0-9]+
+
+ARITHMETICS
+
+GetE()
+  │
+GetT()
+  │
+GetD()
+  │
+GetP()
+  │
+  | ── GetE()
+  | ── GetMath()
+  | ── GetCall()
+  | ── GetV()
+  | ── GetN()
+
 */
 
 #include <ctype.h>
-#include "../include/variables.h"
 #include "../include/operations.h"
 #include "../include/colors.h"
 #include "../include/parser.h"
@@ -29,7 +73,7 @@ struct OperParams {
 
 const char FIN_SYM = '$';
 
-static const OperParams OPERATIONS[OP_COUNT] = {
+static const OperParams MATH_OPERATIONS[OP_COUNT] = {
                                             {"ln", 2}, {"+", 1}, {"-", 1}, {"*", 1}, {"/", 1}, 
                                             {"^", 1}, {"sin", 3}, {"cos", 3}, {"tg", 2}, {"ctg", 3},
                                             {"arcsin", 6}, {"arccos", 6}, {"arctg", 5}, {"exp", 3}
@@ -39,349 +83,177 @@ static const OperParams OPERATIONS[OP_COUNT] = {
 
 #define CHECK_NODE(tkn, node)  if (!(node)) \
                                     RETURN_ERROR(tkn)
-#define SS(tkn) SkipSpaces(tkn)
 
 const size_t MAX_EXPR_LENGTH = 128;
 
-struct ExpressionParser {
-    const char ** buffer;
-    size_t cursor;
-    size_t max_size;
-    varTable_t * table;
-};
+treeNode_t * GetG(Parser * parser);
 
-void SkipSpaces(ExpressionParser * tkn);
+treeNode_t * GetE(Parser * tkn);
+treeNode_t * GetT(Parser * tkn);
+treeNode_t * GetD(Parser * tkn);
+treeNode_t * GetP(Parser * tkn);
+treeNode_t * GetV(Parser * tkn);
+treeNode_t * GetF(Parser * tkn);
+treeNode_t * GetN(Parser * tkn);
 
-err_t FindOperationId(operValue_t * id, const ExpressionParser * tkn);
-
-bool IsOperation(const ExpressionParser * tkn);
-
-treeNode_t * GetG(ExpressionParser * tkn);
-
-treeNode_t * GetE(ExpressionParser * tkn);
-treeNode_t * GetT(ExpressionParser * tkn);
-treeNode_t * GetD(ExpressionParser * tkn);
-treeNode_t * GetP(ExpressionParser * tkn);
-treeNode_t * GetV(ExpressionParser * tkn);
-treeNode_t * GetF(ExpressionParser * tkn);
-treeNode_t * GetN(ExpressionParser * tkn);
-
-void ReturnSyntaxError(ExpressionParser * tkn, const char * file,
+void ReturnSyntaxError(Parser * tkn, const char * file,
                           const char * function, int line);
 
-err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table) {
+err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
+                 FunctionTable * func_table, VariableTable * var_table) {
 
-    ASSERT(buffer);
-    ASSERT(*buffer);
-    ASSERT(newTree);
-    ASSERT(table);
+    ASSERT(tokenizer);
+    ASSERT(parser);
+    ASSERT(var_table);
+    ASSERT(func_table);
 
-    ExpressionParser tkn = {.buffer = buffer, .cursor = 0, .max_size = strlen(*buffer), .table = table};
+    parser->name_table = tokenizer->table;
+    parser->max_size   = tokenizer->token_size;
+    parser->tokens     = tokenizer->tokens;
+    parser->cursor     = 0;
 
-    treeNode_t * result = GetG(&tkn);
-    SS(&tkn);
-    CHECK_NODE(&tkn, result);
+    parser->var_table  = var_table;
+    parser->func_table = func_table;
+    
+    ParserVariable * vars = (ParserVariable *)calloc(tokenizer->table->size, sizeof(ParserVariable));
+    if (!vars) return ERR_CREATE_TABLE;
+    parser->var_table->variables = vars;
 
-    *newTree = result;
+    Function * funcs = (Function *)calloc(tokenizer->table->size, sizeof(Function));
+    if (!funcs) return ERR_CREATE_TABLE;
+    parser->func_table->functions = funcs;
 
     return ERR_OK;
 }
 
-void SkipSpaces(ExpressionParser * tkn) {
+err_t ParseExpression(Parser * parser, binTree * tree) {
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+    ASSERT(parser);
+    ASSERT(tree);
+    ASSERT(tree->ficPointer);
+    ASSERT(tree->ficPointer->left == NULL &&
+           tree->ficPointer->right == NULL);
 
-    while (isspace(**tkn->buffer)) {
-        if (tkn->cursor > tkn->max_size)
-            RETURN_ERROR(tkn);
+    treeNode_t * root = GetG(parser);
+    if (!root)
+        ASSERT(0);
 
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-    }
+    IS_ERR_OK(AttachLeft(tree->ficPointer, root));
+
+    return ERR_OK;
 }
 
-treeNode_t * GetG(ExpressionParser * tkn) {
+void ParserDtor(Parser * parser) {
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+    if (!parser || !parser->var_table
+                || !parser->func_table)
+        return;
 
-    SS(tkn);
-
-    treeNode_t * result = GetE(tkn);
-    CHECK_NODE(tkn, result);
-
-    if (**tkn->buffer != FIN_SYM) {
-        RETURN_ERROR(tkn);
-    }
-
-    ++(*tkn->buffer);
-    ++tkn->cursor;
-    return result;
+    free(parser->var_table->variables);
+    free(parser->func_table->functions);
 }
 
-treeNode_t * GetE(ExpressionParser * tkn) {
+// -----------------------------------------------------------------------
+// HELPERS
+// -----------------------------------------------------------------------
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+treeNode_t * GetCurrentNode(Parser * parser) {
+    
+    PARSER_ASSERT(parser);
 
-    SS(tkn);
-
-    treeNode_t * val = GetT(tkn);
-
-    while (**tkn->buffer == '+' ||
-           **tkn->buffer == '-') {
-
-        int op = **tkn->buffer;
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-
-        treeNode_t * val2 = GetT(tkn);
-
-        if (op == '+')
-            val = CREATE_ADD(val, val2);
-        else
-            val = CREATE_SUB(val, val2);
-    }
-
-    CHECK_NODE(tkn, val);
-
-    return val;
+    return parser->tokens[parser->cursor].node;
 }
 
-treeNode_t * GetN(ExpressionParser * tkn) {
+treeNode_t * GetNextNode(Parser * parser) {
+    
+    PARSER_ASSERT(parser);
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
-
-    SS(tkn);
-
-    constValue_t val = 0;
-    bool negative = false;
-
-    if (**tkn->buffer == '-') {
-        negative = true;
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-    }
-
-    while ('0' <= **tkn->buffer && **tkn->buffer <= '9') {
-
-        val = val * 10 + **tkn->buffer - '0';
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-    }
-
-    if (negative)
-        val *= -1;
-
-    return CreateNode(NODE_CONST, MakeConstValue(val));
+    return parser->tokens[parser->cursor++].node;
 }
 
-treeNode_t * GetP(ExpressionParser * tkn) {
+bool IsOperator(Parser * parser, operValue_t operation) {
+    
+    PARSER_ASSERT(parser);
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+    treeNode_t * node = GetCurrentNode(parser);
 
-    SS(tkn);
-
-    if (**tkn->buffer == '(') {
-
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-        treeNode_t * val = GetE(tkn);
-        if (!val)
-            RETURN_ERROR(tkn);
-
-        if (**tkn->buffer != ')')
-            RETURN_ERROR(tkn);
-
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-        return val;
-    }
-
-    if (isdigit(**tkn->buffer))
-        return GetN(tkn);
-
-    if (IsOperation(tkn))
-        return GetF(tkn);
-
-    return GetV(tkn);
+    return node->type == NODE_OP &&
+           node->value.opVal == operation;
 }
 
-treeNode_t * GetF(ExpressionParser * tkn) {
+bool IsKeyword(Parser * parser, KeyTypes type) {
+    
+    PARSER_ASSERT(parser);
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+    treeNode_t * node = GetCurrentNode(parser);
 
-    SS(tkn);
-
-    operValue_t id  = OP_NONE;
-    size_t oper_len = 0;
-
-    if (FindOperationId(&id, tkn) != ERR_OK)
-        RETURN_ERROR(tkn);
-
-    if (id == OP_NONE)
-        RETURN_ERROR(tkn);
-
-    oper_len = OPERATIONS[id].length;
-
-    const Operation * oper = GetOperationInfo(id);
-    if (!oper) return NULL;
-    if (oper->nArgs != 1)
-        // Maths functions with 2 args not supported
-        RETURN_ERROR(tkn);
-
-    (*tkn->buffer) += oper_len;
-    tkn->cursor    += oper_len;
-
-    if (**tkn->buffer != '(')
-        RETURN_ERROR(tkn);
-
-    ++(*tkn->buffer);
-    ++(tkn->cursor);
-
-    treeNode_t * argument = GetE(tkn);
-    CHECK_NODE(tkn, argument);
-
-    treeNode_t * func = CreateNode(NODE_OP, MakeOperValue(id));
-    CHECK_NODE(tkn, func);
-    if (AttachLeft(func, argument) != ERR_OK)
-        return NULL;
-
-    if (**tkn->buffer != ')')
-        RETURN_ERROR(tkn);
-
-    ++(*tkn->buffer);
-    return func;
+    return node->type == NODE_KEYWORD &&
+           node->value.keyVal == type;
 }
 
-treeNode_t * GetV(ExpressionParser * tkn) {
+bool IsSeparator(Parser * parser, SeparatorTypes type) {
+    
+    PARSER_ASSERT(parser);
 
-    ASSERT(tkn);
-    ASSERT(tkn->buffer);
-    ASSERT(*tkn->buffer);
+    treeNode_t * node = GetCurrentNode(parser);
 
-    char * var_name = NULL;
-    int offset = 0;
-
-    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &var_name, &offset);
-    if (count != 1)
-        RETURN_ERROR(tkn);
-
-    *tkn->buffer += offset;
-    tkn->cursor  += offset;
-
-    varId_t newId = 0;
-    if (RegisterVariable(tkn->table, var_name, &newId) != ERR_OK)
-        RETURN_ERROR(tkn);
-
-    return CreateNode(NODE_VAR, MakeVariableValue(newId));
+    return node->type == NODE_SEPARATOR &&
+           node->value.sepVal == type;
 }
 
-treeNode_t * GetD(ExpressionParser * tkn) {
+bool IsNodeType(Parser * parser, NODE_TYPES type) {
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+    PARSER_ASSERT(parser);
 
-    SS(tkn);
+    treeNode_t * node = GetCurrentNode(parser);
 
-    treeNode_t * val = GetP(tkn);
-
-    if (**tkn->buffer == '^') {
-
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-        treeNode_t * exponent = GetP(tkn);
-        if (!exponent) RETURN_ERROR(tkn);
-
-        val = CREATE_DEG(val, exponent);
-    }
-
-    return val;
+    return node->type == type;
 }
 
-treeNode_t * GetT(ExpressionParser * tkn) {
+bool IsVarIdExists(nameId_t id, VariableTable * table) {
 
-    ASSERT(tkn);
-    ASSERT(*tkn->buffer);
+    ASSERT(table);
+    ASSERT(table->size <= table->capacity);
 
-    SS(tkn);
-    treeNode_t * val = GetD(tkn);
-    SS(tkn);
-
-    while (**tkn->buffer == '*' ||
-           **tkn->buffer == '/') {
-
-        int op = **tkn->buffer;
-        ++(*tkn->buffer);
-        ++tkn->cursor;
-
-        SS(tkn);
-        treeNode_t * val2 = GetD(tkn);
-        SS(tkn);
-
-        if (op == '*')
-            val = CREATE_MUL(val, val2);
-        else {
-            if (val2->type == NODE_CONST && val2->value.constVal == 0)
-                RETURN_ERROR(tkn); // Math Error
-            val = CREATE_DIV(val, val2);
-        }
-    }
-
-    CHECK_NODE(tkn, val);
-
-    return val;
-}
-
-bool IsOperation(const ExpressionParser * tkn) {
-
-    ASSERT(tkn);
-
-    for (size_t i = 0; i < OP_COUNT; i++) {
-        if (strncmp(*tkn->buffer, OPERATIONS[i].name, OPERATIONS[i].length) == 0) {
+    for (size_t i = 0; i < table->size; i++) {
+        if (id == table->variables[i].name_index)
             return true;
-        }
     }
 
     return false;
 }
 
-err_t FindOperationId(operValue_t * id, const ExpressionParser * tkn) {
+// -----------------------------------------------------
+//   NAME TABLE & VARIABLE TABLE & FUNCTION TABLE
+// -----------------------------------------------------
 
-    ASSERT(id);
-    ASSERT(tkn);
+err_t RegisterVariable(const treeNode_t * node, Parser * parser) {
 
-    for (size_t i = 0; i < OP_COUNT; i++) {
-        if (strncmp(*tkn->buffer, OPERATIONS[i].name, OPERATIONS[i].length) == 0) {
-            
-            operValue_t new_id = GetOperationId(OPERATIONS[i].name, OPERATIONS[i].length);
-            if (new_id == OP_NONE) return ERR_FIND_OBJECT;
+    PARSER_ASSERT(parser);
+    ASSERT(node);
+    ASSERT(node->type == NODE_VAR);
 
-            *id = new_id;
-            return ERR_OK;
-        }
-    }
+    nameId_t id = node->value.nameId;
 
-    return ERR_FIND_OBJECT;
+    if (IsVarIdExists(id, parser->var_table))
+        return ERR_REDECLARATION;
+
+    ParserVariable new_var = { .name_index = node->value.nameId,
+                         .memory_offset = parser->var_table->size};
+    
+    IS_ERR_OK(AddVariable(&new_var, parser->var_table));
+
+    return ERR_OK;
 }
 
-void ReturnSyntaxError(ExpressionParser * tkn, const char * file,
-                      const char * function, int line) {
+err_t AddVariable(const ParserVariable * new_var, VariableTable * table) {
 
-    ASSERT(tkn);
+    ASSERT(new_var);
+    ASSERT(table);
+    if (table->size > table->capacity)
+        return ERR_MEMORY;
 
-    fprintf(stderr, BOLD_RED);
-    fprintf(stderr, "In %s:%d (%s): \nSyntax error!!!\n", file, line, function);
-    fprintf(stderr, "%s\n", *tkn->buffer - tkn->cursor);
+    table->variables[table->size++] = *new_var;
 
-    for (size_t i = 0; i < tkn->cursor; i++)
-        fprintf(stderr, "~");
-
-    fprintf(stderr, "^~~~~~~~~~~~\n");
-    fprintf(stderr, RESET);
-    abort();
+    return ERR_OK;
 }

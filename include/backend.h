@@ -1,16 +1,35 @@
 #ifndef BACKEND_H
 #define BACKEND_H
 
-#include "variables.h"
 #include "operations.h"
 #include "colors.h"
 #include "lexer.h"
 #include "parser.h"
 #include "tokens.h"
 
-struct NameTable {
-    char ** names;
+#define PARSER_ASSERT(parser) ASSERT(parser);             \
+                              ASSERT(parser->name_table); \
+                              // ASSERT(parser->cursor <= parser->max_size)
 
+struct Name {
+    char * name;
+};
+
+struct NameTable {
+    Name * names;
+
+    size_t size;
+    size_t capacity;
+};
+
+struct ParserVariable {
+    size_t name_index;
+    size_t memory_offset;
+};
+
+struct VariableTable {
+
+    ParserVariable * variables;
     size_t size;
     size_t capacity;
 };
@@ -21,7 +40,7 @@ struct Function {
 
     size_t args_count;
 
-    VarTable local_table;
+    VariableTable local_table;
 
     bool isDefined;
 };
@@ -33,8 +52,45 @@ struct FunctionTable {
     size_t capacity;
 };
 
+struct Parser {
+
+    Token * tokens;
+    size_t cursor;
+    size_t max_size;
+
+    NameTable * name_table;
+
+    VariableTable * var_table;
+    FunctionTable * func_table;
+};
+
 bool FindIdentifierName(const NameTable * table,
                         const char * name,
                         nameId_t * id);
+
+// HELPERS
+treeNode_t * GetCurrentNode(Parser * parser);
+treeNode_t * GetNextNode(Parser * parser);
+
+bool IsOperator(Parser * parser, operValue_t operation);
+bool IsSeparator(Parser * parser, SeparatorTypes type);
+bool IsKeyword(Parser * parser, KeyTypes type);
+
+
+bool IsNodeType(Parser * parser, NODE_TYPES type);
+
+err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
+                 FunctionTable * func_table, VariableTable * var_table);
+void  ParserDtor(Parser * parser);
+
+// FUNCTIONS
+err_t ParseExpression(Parser * parser, binTree * tree);
+treeNode_t * GetG(Parser * parser);
+
+err_t RegisterName(NameTable * table, const char * name, nameId_t * id);
+
+err_t RegisterVariable(const treeNode_t * node, Parser * parser);
+bool IsVarIdExists(nameId_t id, VariableTable * table);
+err_t AddVariable(const ParserVariable * new_var, VariableTable * table);
 
 #endif

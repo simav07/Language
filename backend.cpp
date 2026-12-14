@@ -1,8 +1,9 @@
 #include "include/backend.h"
+#include "include/tree/tree_io.h"
 
 int main() {
 
-    const char * expression = "sin(x) + 3$";
+    const char * expression = "var x = 5;$";
 
     binTree tree = {};
     IS_ERR_OK(TreeCtor(&tree));
@@ -22,6 +23,17 @@ int main() {
         printf("%zu) %d\n", i, tkn.tokens[i].node->type);
     }
 
+    Parser parser = {};
+    FunctionTable func_table = {};
+    VariableTable var_table = {};
+
+    IS_ERR_OK(ParserCtor(&tkn, &parser, &func_table, &var_table));
+
+    IS_ERR_OK(ParseExpression(&parser, &tree));
+
+    PrintTreePrefix(stdout, tree.ficPointer->left, parser.name_table);
+
+    ParserDtor(&parser);
     TokenizerDtor(&tkn);
     TreeDtor(&tree);
 }
@@ -35,7 +47,7 @@ bool FindIdentifierName(const NameTable * table,
     ASSERT(id);
 
     for (size_t i = 0; i < table->size; i++) {
-        if (strcmp(name, table->names[i]) == 0) {
+        if (strcmp(name, table->names[i].name) == 0) {
             *id = i;
             return true;
         }

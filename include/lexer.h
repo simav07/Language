@@ -2,7 +2,7 @@
 #define LEXER_H
 
 #include "tree/tree.h"
-#include "variables.h"
+// #include "variables.h"
 #include "errors.h"
 #include "tokens.h"
 
@@ -22,6 +22,6 @@ err_t SetToken(Tokenizer * tkn, treeNode_t * node);
 
 treeElem_t SetLexemeValue(NODE_LEXEME index);
 
-err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table);
+// err_t MakeTree(const char ** buffer, treeNode_t ** newTree, varTable_t * table);
 
 #endif // LEXER_H

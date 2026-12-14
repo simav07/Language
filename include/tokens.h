@@ -27,7 +27,7 @@ struct Tokenizer {
     size_t cursor;
     size_t max_size;
 
-    NameTable * table; // TODO: it is name table
+    NameTable * table;
     
     LexerState state;
     
@@ -70,6 +70,9 @@ const Separator SEPARATORS[] = {
     {'(', SEP_LPAREN},
     {')', SEP_RPAREN},
     {';', SEP_SEMICOLON},
+    {'{', SEP_LBRACE},
+    {'}', SEP_RBRACE},
+    {',', SEP_COMMA},
 };
 
 const size_t SEPARATORS_SIZE = sizeof(SEPARATORS) / sizeof(Separator);
@@ -84,6 +87,7 @@ struct Operator {
 };
 
 const Operator OPERATORS[] = {
+    {"=",      OP_ASSIGN},
     {"ln",     OP_LN},
     {"+",      OP_ADD},
     {"-",      OP_SUB},

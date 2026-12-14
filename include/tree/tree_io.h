@@ -4,10 +4,11 @@
 #include "tree.h"
 #include "../errors.h"
 #include "../variables.h"
+#include "../backend.h"
 
 #define LEN_LIMIT "127"
 
-void PrintTreePrefix(FILE * stream, const treeNode_t * node, const varTable_t * table);
+void PrintTreePrefix(FILE * stream, const treeNode_t * node, const NameTable * table);
 void PrintTreeInfix(FILE * stream, const treeNode_t * node, const varTable_t * table);
 
 err_t LoadTree(const char * filename, binTree * tree, varTable_t * table);
@@ -20,6 +21,6 @@ const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem
 
 err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value, varTable_t * table);
 
-void PrintNodeValue(FILE * stream, const treeNode_t * node, const varTable_t * table);
+void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * table);
 
 #endif
