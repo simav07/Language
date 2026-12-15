@@ -94,6 +94,10 @@ treeNode_t * GetVar(Parser * parser) {
 
     if (AttachLeft(var, assignment) != ERR_OK) return NULL;
 
+    err_t reg_state = RegisterVariable(assignment->left, parser);
+    if (reg_state != ERR_OK)
+        return NULL;
+
     return var;
 }
 
@@ -107,9 +111,9 @@ treeNode_t * GetA(Parser * parser) {
     if (!IsOperator(parser, OP_ASSIGN))
         return NULL;
 
-    err_t reg_state = RegisterVariable(var, parser);
-    if (reg_state != ERR_OK)
-        return NULL;
+    // err_t reg_state = RegisterVariable(var, parser);
+    // if (reg_state != ERR_OK)
+    //     return NULL;
 
     treeNode_t * operation = GetNextNode(parser);
     treeNode_t * value     = GetE(parser);
@@ -221,13 +225,16 @@ treeNode_t * GetFunc(Parser * parser) {
     treeNode_t * name = GetV(parser);
     if (!name) return NULL;
 
-    if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_LPAREN)) return NULL;
+    if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_LPAREN))
+        return NULL;
     treeNode_t * signature = GetNextNode(parser);
 
     if (parser->cursor == parser->max_size) return NULL;
 
+    treeNode_t * params = NULL;
+
     if (!IsSeparator(parser, SEP_RPAREN)) {
-        treeNode_t * params = GetParams(parser);
+        params = GetParams(parser);
         if (!params) return NULL;
         if (AttachRight(signature, params) != ERR_OK) return NULL;
     }
@@ -241,6 +248,9 @@ treeNode_t * GetFunc(Parser * parser) {
     if (parser->cursor == parser->max_size) return NULL;
 
     if (IsSeparator(parser, SEP_SEMICOLON)) {
+        err_t reg_stat = RegisterFunction(parser, name, params);
+        if (reg_stat == ERR_OK)
+            return NULL;
         GetNextNode(parser);
         return func;
     }
@@ -275,7 +285,8 @@ treeNode_t * GetParams(Parser * parser) {
 
         current = item;
 
-        if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_COMMA)) break;
+        if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_COMMA))
+            break;
         GetNextNode(parser);
 
     } while (true);

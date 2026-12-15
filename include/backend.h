@@ -11,6 +11,8 @@
                               ASSERT(parser->name_table); \
                               // ASSERT(parser->cursor <= parser->max_size)
 
+const size_t MIN_TABLE_CAPACITY = 10;
+
 struct Name {
     char * name;
 };
@@ -40,7 +42,7 @@ struct Function {
 
     size_t args_count;
 
-    VariableTable local_table;
+    VariableTable * local_table;
 
     bool isDefined;
 };
@@ -89,8 +91,21 @@ treeNode_t * GetG(Parser * parser);
 
 err_t RegisterName(NameTable * table, const char * name, nameId_t * id);
 
+size_t CountArgs(const treeNode_t * node);
+
+VariableTable * CreateVariableTable(size_t capacity);
+Function * CreateFunction (nameId_t id, 
+                           size_t args,
+                           VariableTable * table, 
+                           bool isDefined);
+
 err_t RegisterVariable(const treeNode_t * node, Parser * parser);
-bool IsVarIdExists(nameId_t id, VariableTable * table);
+err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_t * params);
+
 err_t AddVariable(const ParserVariable * new_var, VariableTable * table);
+err_t AddFunction(const Function * function, FunctionTable * table);
+
+bool IsVarIdExists(nameId_t id, VariableTable * table);
+bool IsFuncExists(nameId_t id, FunctionTable * funcs);
 
 #endif

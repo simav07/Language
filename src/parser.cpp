@@ -136,7 +136,7 @@ err_t ParseExpression(Parser * parser, binTree * tree) {
 
     treeNode_t * root = GetG(parser);
     if (!root)
-        ASSERT(0);
+        return ERR_GET_G;
 
     IS_ERR_OK(AttachLeft(tree->ficPointer, root));
 
@@ -223,15 +223,63 @@ bool IsVarIdExists(nameId_t id, VariableTable * table) {
     return false;
 }
 
+bool IsFuncExists(nameId_t id, FunctionTable * funcs) {
+
+    ASSERT(funcs);
+    ASSERT(funcs->size <= funcs->capacity);
+
+    for (size_t i = 0; i < funcs->size; i++) {
+        if (id == funcs->functions[i].name_id)
+            return true;
+    }
+
+    return false;
+}
+
 // -----------------------------------------------------
 //   NAME TABLE & VARIABLE TABLE & FUNCTION TABLE
 // -----------------------------------------------------
+
+VariableTable * CreateVariableTable(size_t capacity) {
+
+    ASSERT(capacity > 0);
+
+    VariableTable * new_table = (VariableTable *)calloc(1, sizeof(VariableTable));
+    if (!new_table)
+        return NULL;
+
+    ParserVariable * vars = (ParserVariable *)calloc(capacity, sizeof(ParserVariable));
+    if (!vars)
+        return NULL;
+    
+    new_table->capacity  = capacity;
+    new_table->size      = 0;
+    new_table->variables = vars;
+
+    return new_table;
+}
+
+Function * CreateFunction(nameId_t id, size_t args, VariableTable * table, bool isDefined) {
+
+    ASSERT(table);
+
+    Function * function = (Function *)calloc(MIN_TABLE_CAPACITY, sizeof(Function));
+    if (!function)
+        return NULL;
+
+    function->name_id     = id;
+    function->local_table = table;
+    function->args_count  = args;
+    function->isDefined   = isDefined;
+
+    return function;
+}
 
 err_t RegisterVariable(const treeNode_t * node, Parser * parser) {
 
     PARSER_ASSERT(parser);
     ASSERT(node);
-    ASSERT(node->type == NODE_VAR);
+    ASSERT(node->type == NODE_IDENTIFIER);
 
     nameId_t id = node->value.nameId;
 
@@ -239,7 +287,7 @@ err_t RegisterVariable(const treeNode_t * node, Parser * parser) {
         return ERR_REDECLARATION;
 
     ParserVariable new_var = { .name_index = node->value.nameId,
-                         .memory_offset = parser->var_table->size};
+                               .memory_offset = parser->var_table->size};
     
     IS_ERR_OK(AddVariable(&new_var, parser->var_table));
 
@@ -256,4 +304,57 @@ err_t AddVariable(const ParserVariable * new_var, VariableTable * table) {
     table->variables[table->size++] = *new_var;
 
     return ERR_OK;
+}
+
+err_t AddFunction(const Function * function, FunctionTable * table) {
+
+    ASSERT(function);
+    ASSERT(table);
+    if (table->size > table->capacity)
+        return ERR_MEMORY;
+
+    table->functions[table->size++] = *function;
+
+    return ERR_OK;
+}
+
+err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_t * params) {
+
+    ASSERT(name);
+    // ASSERT(params);
+    PARSER_ASSERT(parser);
+    if (name->type != NODE_IDENTIFIER)
+        return ERR_NOT_NAME;
+
+    nameId_t id = name->value.nameId;
+
+    if (IsFuncExists(id, parser->func_table))
+        return ERR_REDECLARATION;
+
+    size_t args = CountArgs(params);
+
+    VariableTable * table = CreateVariableTable(MIN_TABLE_CAPACITY);
+    if (!table)
+        return NULL;
+
+    Function * function = CreateFunction(id, args, table, true);
+    if (!function)
+        return ERR_FUNC_CREATE;
+
+    // Function new_func = {.name_id = id, .args_count = args, .local_table = table, .isDefined = true};
+
+    IS_ERR_OK(AddFunction(function, parser->func_table));
+
+    return ERR_OK;
+}
+
+size_t CountArgs(const treeNode_t * node) {
+
+    if (node == NULL)
+        return 0;
+
+    if (node->right == NULL)
+        return 1;
+
+    return 1 + CountArgs(node->right);
 }

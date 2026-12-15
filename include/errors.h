@@ -61,6 +61,10 @@ enum ERRORS {
 
     ERR_ALREADY_DONE,
     ERR_KEYWORD,
+    ERR_NOT_NAME,
+    ERR_FUNC_CREATE,
+
+    ERR_GET_G,
 };
 
 #endif
