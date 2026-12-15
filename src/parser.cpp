@@ -1,23 +1,27 @@
 #include "../include/backend.h"
 
+// TODO: добавить указание строки с ошибкой и фиксить вывод ошибки
 /*
 
-G      ::= OP+ $
+G ::= GLOBAL_STATEMENT+ '$'
 
-OP     ::= VAR ';'
-         | A ';'
-         | IF
-         | WHILE
-         | FUNC
-         | RET ';'
-         | CALL ';'
+GLOBAL_STATEMENT ::= VAR ';'
+                  |  FUNC_DECLARATION ';'
+                  |  FUNC_DEFINITION
+
+STATEMENT        ::= VAR ';'
+                  |  IF
+                  |  WHILE
+                  |  A ';'
+                  |  CALL
+                  |  RET
 
 VAR    ::= 'var' V '=' E
-A      ::= V '=' E
+A      ::=  V '=' E
 
 IF     ::= 'if' '(' E ')' BLOCK ['else' BLOCK]
 WHILE  ::= 'while' '(' E ')' BLOCK
-BLOCK  ::= '{' OP* '}'
+BLOCK  ::= '{' STATEMENT* '}'
 
 FUNC   ::= 'func' V '(' PARAMS ')' (';' | BLOCK)
 PARAMS ::= [V {',' V}*]
@@ -110,6 +114,7 @@ err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
     parser->name_table = tokenizer->table;
     parser->max_size   = tokenizer->token_size;
     parser->tokens     = tokenizer->tokens;
+    parser->source     = *tokenizer->buffer - tokenizer->cursor;
     parser->cursor     = 0;
 
     parser->var_table  = var_table;
@@ -118,10 +123,12 @@ err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
     ParserVariable * vars = (ParserVariable *)calloc(tokenizer->table->size, sizeof(ParserVariable));
     if (!vars) return ERR_CREATE_TABLE;
     parser->var_table->variables = vars;
+    parser->var_table->capacity = tokenizer->table->size;
 
     Function * funcs = (Function *)calloc(tokenizer->table->size, sizeof(Function));
     if (!funcs) return ERR_CREATE_TABLE;
     parser->func_table->functions = funcs;
+    parser->func_table->capacity = tokenizer->table->size;
 
     return ERR_OK;
 }
@@ -131,12 +138,14 @@ err_t ParseExpression(Parser * parser, binTree * tree) {
     ASSERT(parser);
     ASSERT(tree);
     ASSERT(tree->ficPointer);
-    ASSERT(tree->ficPointer->left == NULL &&
-           tree->ficPointer->right == NULL);
+    ASSERT(!tree->ficPointer->left &&
+           !tree->ficPointer->right);
 
     treeNode_t * root = GetG(parser);
-    if (!root)
+    if (!root) {
+        PrintSyntaxError(parser);
         return ERR_GET_G;
+    }
 
     IS_ERR_OK(AttachLeft(tree->ficPointer, root));
 
@@ -151,6 +160,21 @@ void ParserDtor(Parser * parser) {
 
     free(parser->var_table->variables);
     free(parser->func_table->functions);
+}
+
+void PrintSyntaxError(const Parser * parser) {
+
+    ASSERT(parser);
+
+    fprintf(stderr, BOLD_RED);
+    fprintf(stderr, "Syntax error: \n");
+    fprintf(stderr, "%s\n", parser->source);
+
+    for (size_t i = 0; i < parser->tokens[parser->cursor].position; i++)
+        fprintf(stderr, "~");
+
+    fprintf(stderr, "^~~~~~~~~~~~\n");
+    fprintf(stderr, RESET);
 }
 
 // -----------------------------------------------------------------------
@@ -298,7 +322,7 @@ err_t AddVariable(const ParserVariable * new_var, VariableTable * table) {
 
     ASSERT(new_var);
     ASSERT(table);
-    if (table->size > table->capacity)
+    if (table->size >= table->capacity)
         return ERR_MEMORY;
 
     table->variables[table->size++] = *new_var;
@@ -310,7 +334,7 @@ err_t AddFunction(const Function * function, FunctionTable * table) {
 
     ASSERT(function);
     ASSERT(table);
-    if (table->size > table->capacity)
+    if (table->size >= table->capacity)
         return ERR_MEMORY;
 
     table->functions[table->size++] = *function;
@@ -335,7 +359,7 @@ err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_
 
     VariableTable * table = CreateVariableTable(MIN_TABLE_CAPACITY);
     if (!table)
-        return NULL;
+        return ERR_CREATE_TABLE;
 
     Function * function = CreateFunction(id, args, table, true);
     if (!function)

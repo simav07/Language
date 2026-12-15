@@ -12,7 +12,9 @@
 #include "../errors.h"
 
 struct VarTable;
+struct NameTable;
 
+// #define?
 #define NULL_CHILD  "#"
 
 #define CONST_TYPE "%lg"
@@ -26,7 +28,7 @@ enum NODE_TYPES {
     NODE_KEYWORD,
     
     NODE_VAR,
-    NODE_FUNC,
+    NODE_FUNCTION,
 
     NODE_NONE,
 };
@@ -181,7 +183,7 @@ err_t DeleteSubTree(treeNode_t * node);
 err_t UnlinkSubTree(treeNode_t * node);
 size_t CountLeaves(const treeNode_t * node);
 
-void NodeDump (FILE * stream, const treeNode_t * node, const VarTable * table);
+void NodeDump (FILE * stream, const treeNode_t * node, const NameTable * table);
 
 err_t NodeVerify(const treeNode_t * node);
 err_t TreeVerify(const binTree * tree);

@@ -284,6 +284,7 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * ta
             fprintf(stream, "%lg", node->value.constVal);
             break;
 
+        case (NODE_FUNCTION):
         case (NODE_IDENTIFIER): {
             
             fprintf(stream, "%s", table->names[node->value.nameId].name);
@@ -300,6 +301,44 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * ta
 
         case (NODE_SEPARATOR):
             fprintf(stream, "%c", SEPARATORS[node->value.sepVal].symbol);
+            break;
+
+        default:
+            fprintf(stream, "INVALID_TYPE"); break;
+    }
+}
+
+void PrintNodeType(FILE * stream, const treeNode_t * node) {
+
+    ASSERT(node);
+    ASSERT(stream);
+
+    switch (node->type) {
+
+        case (NODE_CONST):
+            fprintf(stream, "NODE_CONST");
+            break;
+
+        case (NODE_IDENTIFIER): {
+            
+            fprintf(stream, "NODE_IDENTIFIER");
+            break;
+        }
+
+        case (NODE_KEYWORD):
+            fprintf(stream, "NODE_KEYWORD");
+            break;
+
+        case (NODE_FUNCTION):
+            fprintf(stream, "NODE_FUNCTION");
+            break;
+
+        case (NODE_OP):
+            fprintf(stream, "NODE_OPER");
+            break;
+
+        case (NODE_SEPARATOR):
+            fprintf(stream, "NODE_SEPARATOR");
             break;
 
         default:

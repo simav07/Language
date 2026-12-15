@@ -17,6 +17,7 @@ struct Name {
     char * name;
 };
 
+
 struct NameTable {
     Name * names;
 
@@ -64,6 +65,8 @@ struct Parser {
 
     VariableTable * var_table;
     FunctionTable * func_table;
+
+    const char * source;
 };
 
 bool FindIdentifierName(const NameTable * table,
@@ -84,6 +87,8 @@ bool IsNodeType(Parser * parser, NODE_TYPES type);
 err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
                  FunctionTable * func_table, VariableTable * var_table);
 void  ParserDtor(Parser * parser);
+
+void PrintSyntaxError(const Parser * parser);
 
 // FUNCTIONS
 err_t ParseExpression(Parser * parser, binTree * tree);

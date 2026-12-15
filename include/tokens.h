@@ -23,10 +23,11 @@ struct Token {
 };
 
 struct Tokenizer {
+    // struct buffer
     const char ** buffer;
     size_t cursor;
     size_t max_size;
-
+    
     NameTable * table;
     
     LexerState state;
@@ -94,6 +95,7 @@ const Operator OPERATORS[] = {
     {"*",      OP_MUL},  
     {"/",      OP_DIV},
     {"^",      OP_DEG},
+    // TODO:its not operator
     {"sin",    OP_SIN},
     {"cos",    OP_COS},
     {"tg",     OP_TG},

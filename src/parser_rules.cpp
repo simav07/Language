@@ -1,6 +1,7 @@
 #include "../include/backend.h"
 
-treeNode_t * GetOP    (Parser * parser);
+static treeNode_t * GetGlobalStatement(Parser * parser);
+static treeNode_t * GetStatement(Parser * parser);
 treeNode_t * GetVar   (Parser * parser);
 treeNode_t * GetA     (Parser * parser);
 treeNode_t * GetIf    (Parser * parser);
@@ -31,7 +32,7 @@ treeNode_t * GetG(Parser * parser) {
 
     while (parser->cursor < parser->max_size) {
 
-        treeNode_t * node = GetOP(parser);
+        treeNode_t * node = GetGlobalStatement(parser);
         if (!node) return NULL;
 
         treeNode_t * sequence = CreateTypeNode(NODE_SEPARATOR, MakeSepValue(SEP_SEMICOLON), node, NULL);
@@ -48,22 +49,36 @@ treeNode_t * GetG(Parser * parser) {
     return root;
 }
 
-treeNode_t * GetOP(Parser * parser) {
+static treeNode_t * GetGlobalStatement(Parser * parser) {
+
+    PARSER_ASSERT(parser);
+
+    if (parser->cursor >= parser->max_size) return NULL;
+    if (IsKeyword(parser, KW_FUNC)) return GetFunc(parser);
+    if (!IsKeyword(parser, KW_VAR)) return NULL;
+
+    treeNode_t * node = GetVar(parser);
+    if (!node || parser->cursor == parser->max_size) return NULL;
+    if (!IsSeparator(parser, SEP_SEMICOLON)) return NULL;
+
+    GetNextNode(parser);
+    return node;
+}
+
+static treeNode_t * GetStatement(Parser * parser) {
 
     PARSER_ASSERT(parser);
 
     if (parser->cursor >= parser->max_size) return NULL;
 
-    if (IsKeyword(parser, KW_IF))    return GetIf(parser);
-    if (IsKeyword(parser, KW_WHILE)) return GetWhile(parser);
-    if (IsKeyword(parser, KW_FUNC))  return GetFunc(parser);
+    if (IsKeyword(parser, KW_IF))     return GetIf(parser);
+    if (IsKeyword(parser, KW_WHILE))  return GetWhile(parser);
+    if (IsKeyword(parser, KW_RETURN)) return GetReturn(parser);
 
     treeNode_t * node = NULL;
 
     if (IsKeyword(parser, KW_VAR))
         node = GetVar(parser);
-    else if (IsKeyword(parser, KW_RETURN))
-        node = GetReturn(parser);
     else if (IsNodeType(parser, NODE_IDENTIFIER)) {
 
         if (parser->cursor + 1 >= parser->max_size) return NULL;
@@ -71,9 +86,9 @@ treeNode_t * GetOP(Parser * parser) {
         treeNode_t * next = parser->tokens[parser->cursor + 1].node;
 
         if (next->type == NODE_SEPARATOR && next->value.sepVal == SEP_LPAREN)
-            node = GetCall(parser);
-        else
-            node = GetA(parser);
+            return GetCall(parser);
+
+        node = GetA(parser);
     }
 
     if (!node || parser->cursor == parser->max_size) return NULL;
@@ -196,7 +211,7 @@ treeNode_t * GetBlock(Parser * parser) {
 
     while (parser->cursor < parser->max_size && !IsSeparator(parser, SEP_RBRACE)) {
 
-        treeNode_t * node = GetOP(parser);
+        treeNode_t * node = GetStatement(parser);
         if (!node) return NULL;
 
         treeNode_t * sequence = CreateTypeNode(NODE_SEPARATOR, MakeSepValue(SEP_SEMICOLON), node, NULL);
@@ -227,7 +242,7 @@ treeNode_t * GetFunc(Parser * parser) {
 
     if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_LPAREN))
         return NULL;
-    treeNode_t * signature = GetNextNode(parser);
+    GetNextNode(parser);
 
     if (parser->cursor == parser->max_size) return NULL;
 
@@ -236,20 +251,20 @@ treeNode_t * GetFunc(Parser * parser) {
     if (!IsSeparator(parser, SEP_RPAREN)) {
         params = GetParams(parser);
         if (!params) return NULL;
-        if (AttachRight(signature, params) != ERR_OK) return NULL;
     }
 
     if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_RPAREN)) return NULL;
     GetNextNode(parser);
 
-    if (AttachLeft(signature, name) != ERR_OK) return NULL;
-    if (AttachLeft(func, signature) != ERR_OK) return NULL;
+    if (SetNodeValue(func, NODE_FUNCTION, MakeIdentifyValue(name->value.nameId)) != ERR_OK)
+        return NULL;
+    if (params && AttachLeft(func, params) != ERR_OK) return NULL;
 
     if (parser->cursor == parser->max_size) return NULL;
 
     if (IsSeparator(parser, SEP_SEMICOLON)) {
         err_t reg_stat = RegisterFunction(parser, name, params);
-        if (reg_stat == ERR_OK)
+        if (reg_stat != ERR_OK)
             return NULL;
         GetNextNode(parser);
         return func;
@@ -275,15 +290,12 @@ treeNode_t * GetParams(Parser * parser) {
         treeNode_t * param = GetV(parser);
         if (!param) return NULL;
 
-        treeNode_t * item = CreateTypeNode(NODE_SEPARATOR, MakeSepValue(SEP_COMMA), param, NULL);
-        if (!item) return NULL;
-
         if (!root)
-            root = item;
-        else if (AttachRight(current, item) != ERR_OK)
+            root = param;
+        else if (AttachRight(current, param) != ERR_OK)
             return NULL;
 
-        current = item;
+        current = param;
 
         if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_COMMA))
             break;

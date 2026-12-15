@@ -63,6 +63,11 @@ err_t GetV(Tokenizer * tkn);
 err_t GetMathF(Tokenizer * tkn);
 err_t GetN(Tokenizer * tkn);
 */
+
+// struct FileBuffered {
+// file_name, buffer
+//}
+// REVIEW: 
 void ReturnSyntaxError(Tokenizer * tkn, const char * file,
                           const char * function, int line);
 
@@ -247,6 +252,7 @@ static void ReadSeparator(Tokenizer * tkn) {
         return;
     }
     
+    // SkipNSymbolsInBuf(1)
     ++(*tkn->buffer);
     ++tkn->cursor;
 }
@@ -322,25 +328,17 @@ KeyTypes FindKeyword(const char * word) {
 
 SeparatorTypes FindSeparator(const char symbol) {
 
-    switch (symbol) {
-        case ('('): return SEP_LPAREN;
-        case (')'): return SEP_RPAREN;
-        case (';'): return SEP_SEMICOLON;
-
-        default:    return SEP_UNKNOWN;
+    for (size_t i = 0; i < SEPARATORS_SIZE; i++) {
+        if (SEPARATORS[i].symbol == symbol)
+            return SEPARATORS[i].type;
     }
+
+    return SEP_UNKNOWN;
 }
 
 static bool IsSeparator(const char symbol) {
 
-    switch (symbol) {
-        case ('('):
-        case (')'):
-        case (';'):
-            return true;
-    }
-
-    return false;
+    return FindSeparator(symbol) != SEP_UNKNOWN;
 }
 
 static bool IsOperator(const char * word) {
@@ -363,7 +361,7 @@ err_t RegisterName(NameTable * table, const char * name, nameId_t * id) {
 
     if (table->size == table->capacity) {
         if (table->capacity > SIZE_MAX / sizeof(*table->names) / 2) return ERR_MEMORY;
-        size_t capacity = table->capacity * 2;
+        size_t capacity = table->capacity == 0 ? MIN_TABLE_CAPACITY : table->capacity * 2;
         Name * new_table = (Name *)realloc(table->names, capacity * sizeof(Name));
         if (!new_table) return ERR_MEMORY;
 

@@ -22,5 +22,6 @@ const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem
 err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value, varTable_t * table);
 
 void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * table);
+void PrintNodeType(FILE * stream, const treeNode_t * node);
 
 #endif

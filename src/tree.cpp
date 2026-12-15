@@ -234,7 +234,7 @@ size_t CountLeaves(const treeNode_t * node) {
     return CountLeaves(node->left) + CountLeaves(node->right);
 }
 
-void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) {
+void NodeDump(FILE * stream, const treeNode_t * node, const NameTable * table) {
 
     ASSERT(stream);
     ASSERT(node);
@@ -243,8 +243,7 @@ void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) 
     fprintf(stream, "\n\t < NODE DUMP >\n");
     fprintf(stream, "Node ptr: %p\n", (const void *)node);
     fprintf(stream, "Value:    ");
-    // TODO: PRINT VALUE
-    // PrintNodeValue(stream, node, table);
+    if (table && !node->isFictitious) PrintNodeValue(stream, node, table);
     fprintf(stream, " ");
     
     if (node->isFictitious) 

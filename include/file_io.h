@@ -30,7 +30,7 @@ struct FileStat {
 #ifdef MYDEBUG
 
 #define ASSERT(right_instr) do { \
-    if (!right_instr) { \
+    if (!(right_instr)) { \
         fprintf(stderr, "\nAssertion failed: (%s), file <%s>, line: %d\n\n", #right_instr, __FILE__, __LINE__); \
         printf("Current function: %s\n", __PRETTY_FUNCTION__);\
         printf(RED "Link to the line:\n" RESET);          \

@@ -1,9 +1,24 @@
 #include "include/backend.h"
 #include "include/tree/tree_io.h"
+#include "include/tree/tree_dump.h"
+#include "include/file_io.h"
 
 int main() {
 
-    const char * expression = "var x = 5;$";
+    // const char * expression = "var x = 5;"
+    //                           "var y = 9;"
+    //                           "var z = x y;$";
+// 
+    FileStat source = {};
+
+    const char * filename = "pro.txt";
+    IS_ERR_OK(ReadTxtFile(filename, "r", &source));
+    
+    const char * expression = (const char *)source.text_ptr;
+    if (!expression) {
+        printf("File <%s> was'n read\n", filename);
+        return 1;
+    }
 
     binTree tree = {};
     IS_ERR_OK(TreeCtor(&tree));
@@ -33,11 +48,18 @@ int main() {
 
     PrintTreePrefix(stdout, tree.ficPointer->left, parser.name_table);
 
+    FILE * stream = NULL;
+
+    IS_ERR_OK(PrepareHTML(&stream));
+
+    TreeDump(stream, tree.ficPointer, parser.name_table);
+
     ParserDtor(&parser);
     TokenizerDtor(&tkn);
     TreeDtor(&tree);
 }
 
+// ssize_t 
 bool FindIdentifierName(const NameTable * table,
                         const char * name,
                         nameId_t * id) {

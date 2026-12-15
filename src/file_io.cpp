@@ -18,14 +18,14 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
 
     if (!file_p) {
         PrintErrno(filename, errno);
-        return false;
+        return ERR_READ_DATA;
     }
 
     if (_stat(filename, &fileStat) == -1) {
         int savedErrno = errno;
         fclose(file_p);
         PrintErrno(filename, savedErrno);
-        return false;
+        return ERR_READ_DATA;
     }
 
     fileInfo->sizeInBytes = (size_t)fileStat.st_size;
@@ -33,7 +33,7 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
     void * buffer = calloc(fileInfo->sizeInBytes + 1, sizeof(char));
     if (!buffer) {
         fclose(file_p);
-        return false;
+        return ERR_READ_DATA;
     }
     
     if (strcmp(openMode, "rb") != 0) {
@@ -44,7 +44,7 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
             free(buffer);
             fclose(file_p);
             PrintErrno(filename, savedErrno);
-            return false;
+            return ERR_READ_DATA;
         }
 
         *((char *)buffer + bytesRead) = '\0';
@@ -61,7 +61,7 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
             free(buffer);
             fclose(file_p);
             PrintErrno(filename, savedErrno);
-            return false;
+            return ERR_READ_DATA;
         }
 
         *((char *)buffer + bytesRead) = '\0';
@@ -74,9 +74,8 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
 
     FillIndexes(fileInfo);
 
-    return true;
+    return ERR_OK;
 }
-
 
 //! Splits the file's strings from fileInfo.text_ptr at a specified char - "diffElem"
 size_t StringsParser(char * buffer, char diffElem, StringInfo * index) {
@@ -136,13 +135,12 @@ void FillIndexes(FileStat * fileInfo) {
     // Count lines before splitting the buffer.
     fileInfo->nLines = CountElems((const char *)fileInfo->text_ptr, '\n');
 
-    fileInfo->index = (StringInfo *)calloc(fileInfo->nLines, sizeof(StringInfo));
+    // fileInfo->index = (StringInfo *)calloc(fileInfo->nLines, sizeof(StringInfo));
 
-    ASSERT(fileInfo->index);
+    // ASSERT(fileInfo->index);
 
-    fileInfo->nLines = StringsParser((char *)fileInfo->text_ptr, '\n', fileInfo->index);
+    // fileInfo->nLines = StringsParser((char *)fileInfo->text_ptr, '\n', fileInfo->index);
 }
-
 
 size_t CountElems(const char * string, int Elem) {
 
