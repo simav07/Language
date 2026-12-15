@@ -29,6 +29,7 @@ enum NODE_TYPES {
     
     NODE_VAR,
     NODE_FUNCTION,
+    NODE_CALL,
 
     NODE_NONE,
 };

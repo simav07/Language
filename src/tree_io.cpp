@@ -2,7 +2,7 @@
 #include "../include/file_io.h"
 #include "../include/operations.h"
 // #include "../include/variables.h"
-#include "../include/lexer.h"
+#include "../include/frontend/lexer.h"
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
@@ -284,6 +284,7 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * ta
             fprintf(stream, "%lg", node->value.constVal);
             break;
 
+        case (NODE_CALL):
         case (NODE_FUNCTION):
         case (NODE_IDENTIFIER): {
             
@@ -331,6 +332,10 @@ void PrintNodeType(FILE * stream, const treeNode_t * node) {
 
         case (NODE_FUNCTION):
             fprintf(stream, "NODE_FUNCTION");
+            break;
+
+        case (NODE_CALL):
+            fprintf(stream, "NODE_CALL");
             break;
 
         case (NODE_OP):

@@ -1,9 +1,9 @@
 #ifndef LEXER_H
 #define LEXER_H
 
-#include "tree/tree.h"
+#include "../tree/tree.h"
 // #include "variables.h"
-#include "errors.h"
+#include "../errors.h"
 #include "tokens.h"
 
 struct Lexeme {

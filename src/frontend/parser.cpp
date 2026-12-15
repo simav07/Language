@@ -1,4 +1,4 @@
-#include "../include/backend.h"
+#include "../../include/frontend/frontend.h"
 
 // TODO: добавить указание строки с ошибкой и фиксить вывод ошибки
 /*
@@ -65,10 +65,10 @@ GetP()
 */
 
 #include <ctype.h>
-#include "../include/operations.h"
-#include "../include/colors.h"
-#include "../include/parser.h"
-#include "../include/lexer.h"
+#include "../../include/operations.h"
+#include "../../include/colors.h"
+#include "../../include/frontend/parser.h"
+#include "../../include/frontend/lexer.h"
 
 struct OperParams {
     const char * name;

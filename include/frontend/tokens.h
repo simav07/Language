@@ -1,7 +1,7 @@
 #ifndef TOKENS_H
 #define TOKENS_H
 
-#include "tree/tree.h"
+#include "../tree/tree.h"
 
 struct NameTable;
 
@@ -37,9 +37,9 @@ struct Tokenizer {
     size_t token_capacity;
 };
 
-// ---------------------------
+// ----------------------------------------------------------------------------
 // KEYWORDS
-// ---------------------------
+// ----------------------------------------------------------------------------
 
 struct Keyword {
     const char * name;
@@ -58,9 +58,9 @@ const Keyword KEYWORDS[] = {
 
 const size_t KEYWORDS_SIZE = sizeof(KEYWORDS) / sizeof(Keyword);
 
-// -------------------------------------
+// ----------------------------------------------------------------------------
 // SEPARATORS
-// -------------------------------------
+// ----------------------------------------------------------------------------
 
 struct Separator {
     const char symbol;
@@ -78,9 +78,9 @@ const Separator SEPARATORS[] = {
 
 const size_t SEPARATORS_SIZE = sizeof(SEPARATORS) / sizeof(Separator);
 
-// --------------------------------------
+// ----------------------------------------------------------------------------
 // Operators
-// --------------------------------------
+// ----------------------------------------------------------------------------
 
 struct Operator {
     const char * name;

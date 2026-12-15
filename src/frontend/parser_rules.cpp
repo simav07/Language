@@ -1,4 +1,4 @@
-#include "../include/backend.h"
+#include "../../include/frontend/frontend.h"
 
 static treeNode_t * GetGlobalStatement(Parser * parser);
 static treeNode_t * GetStatement(Parser * parser);
@@ -310,24 +310,26 @@ treeNode_t * GetCall(Parser * parser) {
 
     PARSER_ASSERT(parser);
 
-    treeNode_t * name = GetV(parser);
-    if (!name) return NULL;
+    treeNode_t * call = GetV(parser);
+    if (!call) return NULL;
 
     if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_LPAREN)) return NULL;
-    treeNode_t * call = GetNextNode(parser);
+    GetNextNode(parser);
 
     if (parser->cursor == parser->max_size) return NULL;
 
+    treeNode_t * args = NULL;
     if (!IsSeparator(parser, SEP_RPAREN)) {
-        treeNode_t * args = GetArgs(parser);
+        args = GetArgs(parser);
         if (!args) return NULL;
-        if (AttachRight(call, args) != ERR_OK) return NULL;
     }
 
     if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_RPAREN)) return NULL;
     GetNextNode(parser);
 
-    if (AttachLeft(call, name) != ERR_OK) return NULL;
+    if (SetNodeValue(call, NODE_CALL, MakeIdentifyValue(call->value.nameId)) != ERR_OK)
+        return NULL;
+    if (args && AttachLeft(call, args) != ERR_OK) return NULL;
 
     return call;
 }

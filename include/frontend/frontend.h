@@ -1,8 +1,8 @@
 #ifndef BACKEND_H
 #define BACKEND_H
 
-#include "operations.h"
-#include "colors.h"
+#include "../operations.h"
+#include "../colors.h"
 #include "lexer.h"
 #include "parser.h"
 #include "tokens.h"
