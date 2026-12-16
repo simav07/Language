@@ -117,10 +117,14 @@ err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
     parser->source     = *tokenizer->buffer - tokenizer->cursor;
     parser->cursor     = 0;
 
+    parser->current_func = NULL;
+    parser->is_function  = false;
+
     parser->var_table  = var_table;
     parser->func_table = func_table;
     
-    ParserVariable * vars = (ParserVariable *)calloc(tokenizer->table->size, sizeof(ParserVariable));
+    ParserVariable * vars = (ParserVariable *)calloc( tokenizer->table->size,
+                                                      sizeof(ParserVariable) );
     if (!vars) return ERR_CREATE_TABLE;
     parser->var_table->variables = vars;
     parser->var_table->capacity = tokenizer->table->size;
@@ -264,6 +268,24 @@ bool IsFuncExists(nameId_t id, FunctionTable * funcs) {
 //   NAME TABLE & VARIABLE TABLE & FUNCTION TABLE
 // -----------------------------------------------------
 
+Function * GetFunctionStruct(Parser * parser, treeNode_t * func_node) {
+
+    PARSER_ASSERT(parser);
+    ASSERT(func_node);
+    if (func_node->type != NODE_FUNCTION)
+        return NULL;
+
+    nameId_t func_id = func_node->value.nameId;
+    FunctionTable * table = parser->func_table;
+
+    for (size_t i = 0; i < table->size; i++) {
+        if (table->functions[i].name_id == func_id)
+            return &table->functions[i];
+    }
+    
+    return NULL;
+}
+
 VariableTable * CreateVariableTable(size_t capacity) {
 
     ASSERT(capacity > 0);
@@ -299,7 +321,7 @@ Function * CreateFunction(nameId_t id, size_t args, VariableTable * table, bool 
     return function;
 }
 
-err_t RegisterVariable(const treeNode_t * node, Parser * parser) {
+err_t RegisterVariable(Parser * parser, const treeNode_t * node) {
 
     PARSER_ASSERT(parser);
     ASSERT(node);
@@ -307,13 +329,39 @@ err_t RegisterVariable(const treeNode_t * node, Parser * parser) {
 
     nameId_t id = node->value.nameId;
 
-    if (IsVarIdExists(id, parser->var_table))
+    VariableTable * table = (parser->is_function) ?
+                                parser->current_func->local_table :
+                                    parser->var_table;
+
+    ParserVariable new_var = {};
+
+    if (parser->is_function) {
+        new_var.is_global  = false;
+        new_var.owner      = parser->current_func;
+    }
+
+    else {
+        new_var.is_global  = true;
+        new_var.owner      = NULL;
+    }
+
+    new_var.name_index = id;
+    new_var.memory_offset = table->size;
+
+    if (IsVarIdExists(id, table))
         return ERR_REDECLARATION;
 
-    ParserVariable new_var = { .name_index = node->value.nameId,
-                               .memory_offset = parser->var_table->size};
-    
-    IS_ERR_OK(AddVariable(&new_var, parser->var_table));
+    IS_ERR_OK(AddVariable(&new_var, table));
+
+    return ERR_OK;
+}
+
+err_t RegisterParams(Parser * parser, const treeNode_t * params) {
+
+    for (const treeNode_t * param = params; param; param = param->right) {
+        const err_t status = RegisterVariable(parser, param);
+        if (status != ERR_OK) return status;
+    }
 
     return ERR_OK;
 }
@@ -365,8 +413,6 @@ err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_
     if (!function)
         return ERR_FUNC_CREATE;
 
-    // Function new_func = {.name_id = id, .args_count = args, .local_table = table, .isDefined = true};
-
     IS_ERR_OK(AddFunction(function, parser->func_table));
 
     return ERR_OK;
@@ -381,4 +427,31 @@ size_t CountArgs(const treeNode_t * node) {
         return 1;
 
     return 1 + CountArgs(node->right);
+}
+
+err_t SetFunctionEnter(Parser * parser, treeNode_t * function) {
+
+    ASSERT(function);
+    PARSER_ASSERT(parser);
+    if (function->type != NODE_FUNCTION)
+        return ERR_FUNCTION_SET;
+    if (parser->is_function || parser->current_func)
+        return ERR_FUNCTION_SET;
+
+    Function * current_function = GetFunctionStruct(parser, function);
+    if (!current_function)
+        return ERR_FIND_OBJECT;
+    
+    parser->is_function  = true;
+    parser->current_func = current_function;
+
+    return ERR_OK;
+}
+
+void SetFunctionOut(Parser * parser) {
+
+    PARSER_ASSERT(parser);
+
+    parser->is_function  = false;
+    parser->current_func = NULL;
 }

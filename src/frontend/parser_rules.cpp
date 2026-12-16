@@ -109,8 +109,10 @@ treeNode_t * GetVar(Parser * parser) {
 
     if (AttachLeft(var, assignment) != ERR_OK) return NULL;
 
-    err_t reg_state = RegisterVariable(assignment->left, parser);
-    if (reg_state != ERR_OK)
+    treeNode_t * variable = assignment->left;
+    if (!variable) return NULL;
+
+    if (RegisterVariable(parser, variable) != ERR_OK)
         return NULL;
 
     return var;
@@ -227,6 +229,7 @@ treeNode_t * GetBlock(Parser * parser) {
     }
 
     if (parser->cursor == parser->max_size) return NULL;
+
     GetNextNode(parser);
 
     return block;
@@ -253,26 +256,48 @@ treeNode_t * GetFunc(Parser * parser) {
         if (!params) return NULL;
     }
 
-    if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_RPAREN)) return NULL;
+    if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_RPAREN))
+        return NULL;
     GetNextNode(parser);
 
-    if (SetNodeValue(func, NODE_FUNCTION, MakeIdentifyValue(name->value.nameId)) != ERR_OK)
-        return NULL;
-    if (params && AttachLeft(func, params) != ERR_OK) return NULL;
+    CHECK_ERR_OK(SetNodeValue(func, NODE_FUNCTION, 
+                     MakeIdentifyValue(name->value.nameId)), NULL);
 
+    if (params && AttachLeft(func, params) != ERR_OK) return NULL;
     if (parser->cursor == parser->max_size) return NULL;
 
     if (IsSeparator(parser, SEP_SEMICOLON)) {
-        err_t reg_stat = RegisterFunction(parser, name, params);
-        if (reg_stat != ERR_OK)
-            return NULL;
+        CHECK_ERR_OK(RegisterFunction(parser, name, params), NULL);
         GetNextNode(parser);
         return func;
     }
 
+    // GetNextNode(parser);
+
+    else if (IsSeparator(parser, SEP_LBRACE)) {
+        if (!IsFuncExists(name->value.nameId, parser->func_table))
+            return NULL;
+    }
+
+    else
+        return NULL;
+
+    CHECK_ERR_OK(SetFunctionEnter(parser, func), NULL);
+
+    VariableTable * locals = parser->current_func->local_table;
+    const size_t initial_size = locals->size;
+    if (RegisterParams(parser, params) != ERR_OK) {
+        locals->size = initial_size;
+        SetFunctionOut(parser);
+        return NULL;
+    }
+
     treeNode_t * body = GetBlock(parser);
-    if (!body) return NULL;
-    if (AttachRight(func, body) != ERR_OK) return NULL;
+    SetFunctionOut(parser);
+    if (!body || AttachRight(func, body) != ERR_OK) {
+        locals->size = initial_size;
+        return NULL;
+    }
 
     return func;
 }

@@ -1,6 +1,7 @@
 #include "../include/file_io.h"
 
-err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo) {
+err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo,
+                  bool splitLines) {
 
     ASSERT(filename);
     ASSERT(mode);
@@ -8,7 +9,6 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
 
     struct _stat fileStat = {};
 
-    // Accept "br" too, normalizing it to the standard spelling "rb".
     const char * openMode = mode;
     if (strcmp(mode, "br") == 0) {
         openMode = "rb";
@@ -72,7 +72,20 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
 
     fclose(file_p);
 
-    FillIndexes(fileInfo);
+    if (strcmp(openMode, "rb") != 0) {
+        FillIndexes(fileInfo);
+
+        if (splitLines) {
+            fileInfo->index = (StringInfo *)calloc(fileInfo->nLines + 1, sizeof(StringInfo));
+            if (!fileInfo->index) {
+                free(buffer);
+                fileInfo->text_ptr = NULL;
+                return ERR_CALLOC;
+            }
+
+            fileInfo->nLines = StringsParser((char *)buffer, '\n', fileInfo->index);
+        }
+    }
 
     return ERR_OK;
 }

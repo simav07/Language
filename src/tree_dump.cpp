@@ -210,6 +210,48 @@ static err_t GetObjectGraph(const treeNode_t * node, const char * picturePath, c
     return ERR_OK;
 }
 
+static void PrintGraphNodeValue(FILE * stream, const treeNode_t * node) {
+
+    switch (node->type) {
+
+        case (NODE_CONST):
+            fprintf(stream, "CONST:%lg", node->value.constVal);
+            break;
+
+        case (NODE_CALL):
+            fprintf(stream, "CALL:%zd", node->value.nameId);
+            break;
+
+        case (NODE_FUNCTION):
+            fprintf(stream, "FUNC:%zd", node->value.nameId);
+            break;
+
+        case (NODE_IDENTIFIER):
+            fprintf(stream, "IDENT:%zd", node->value.nameId);
+            break;
+
+        case (NODE_KEYWORD):
+            fprintf(stream, "KEYWORD:%d", node->value.keyVal);
+            break;
+
+        case (NODE_OP):
+            fprintf(stream, "OP:%d", node->value.opVal);
+            break;
+
+        case (NODE_SEPARATOR): {
+            char symbol = SEPARATORS[node->value.sepVal].symbol;
+            fprintf(stream, "SEP:");
+            if (symbol == '{' || symbol == '}') fputc('\\', stream);
+            fputc(symbol, stream);
+            break;
+        }
+
+        default:
+            fprintf(stream, "INVALID_TYPE");
+            break;
+    }
+}
+
 static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i, const NameTable * table) {
 
     ASSERT(stream);
@@ -227,12 +269,8 @@ static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i, c
     else if (node->parent == NULL)                          fprintf(stream, " DETACHED");
 
     fprintf(stream, " } | { ");
-    if (table && !node->isFictitious) {
-        if (node->type == NODE_SEPARATOR &&
-            (node->value.sepVal == SEP_LBRACE || node->value.sepVal == SEP_RBRACE))
-            fputc('\\', stream);
-        PrintNodeValue(stream, node, table);
-    }
+    if (table && !node->isFictitious)
+        PrintGraphNodeValue(stream, node);
     fprintf(stream, " } }\"];\n");
 
     if (node->isFictitious)        fprintf(stream, "n%zu [fillcolor=\"#7EA46D\"];\n", i);

@@ -7,6 +7,10 @@
 #include "parser.h"
 #include "tokens.h"
 
+#define CHECK_ERR_OK(status, return_value) \
+            if (status != ERR_OK) \
+                return (return_value)
+
 #define PARSER_ASSERT(parser) ASSERT(parser);             \
                               ASSERT(parser->name_table); \
                               // ASSERT(parser->cursor <= parser->max_size)
@@ -16,7 +20,7 @@ const size_t MIN_TABLE_CAPACITY = 10;
 struct Name {
     char * name;
 };
-
+struct Function;
 
 struct NameTable {
     Name * names;
@@ -28,6 +32,8 @@ struct NameTable {
 struct ParserVariable {
     size_t name_index;
     size_t memory_offset;
+    bool is_global;
+    Function * owner;
 };
 
 struct VariableTable {
@@ -66,6 +72,9 @@ struct Parser {
     VariableTable * var_table;
     FunctionTable * func_table;
 
+    bool is_function;
+    Function * current_func;
+
     const char * source;
 };
 
@@ -98,13 +107,18 @@ err_t RegisterName(NameTable * table, const char * name, nameId_t * id);
 
 size_t CountArgs(const treeNode_t * node);
 
+Function * GetFunctionStruct(Parser * parser, treeNode_t * func_node);
+err_t SetFunctionEnter(Parser * parser, treeNode_t * function);
+void  SetFunctionOut(Parser * parser);
+
 VariableTable * CreateVariableTable(size_t capacity);
 Function * CreateFunction (nameId_t id, 
                            size_t args,
                            VariableTable * table, 
                            bool isDefined);
 
-err_t RegisterVariable(const treeNode_t * node, Parser * parser);
+err_t RegisterVariable(Parser * parser, const treeNode_t * node);
+err_t RegisterParams(Parser * parser, const treeNode_t * params);
 err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_t * params);
 
 err_t AddVariable(const ParserVariable * new_var, VariableTable * table);

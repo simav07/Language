@@ -110,7 +110,7 @@ typedef ssize_t        varId_t;
 typedef ssize_t        funcId_t;
 typedef NODE_OPER      operValue_t;
 typedef KeyTypes       keyValue_t;
-typedef size_t         nameId_t;
+typedef ssize_t        nameId_t;
 typedef SeparatorTypes sepValue_t;
 
 union NodeValue {
@@ -143,6 +143,8 @@ struct binTree {
 const enum NODE_TYPES TREE_POISON = NODE_NONE;
 
 const size_t MAX_NODE_MESSAGE = 128;
+
+const nameId_t ID_NOT_FOUND = -1;
 
 treeNode_t * CreateTypeNode( NODE_TYPES type,
                              treeElem_t value,

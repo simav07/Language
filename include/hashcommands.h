@@ -1,0 +1,32 @@
+// There's all hash values of all commands
+#ifndef HASH_COMMANDS
+#define HASH_COMMANDS
+
+enum HASH_COMMANDS {
+	HASH_PUSH = 0x17c8a6265,
+	HASH_ADD = 0xb87d06e,
+	HASH_SUB = 0xb881f2f,
+	HASH_DIV = 0xb87dde8,
+	HASH_MUL = 0xb8805b3,
+	HASH_SQRT = 0x17c8bf66f,
+	HASH_OUT = 0xb880e3d,
+	HASH_HLT = 0xb87ef4d,
+	HASH_CALL = 0x17c82eb81,
+	HASH_RET = 0xb8818f0,
+	HASH_JUMP = 0x17c871761,
+	HASH_JA = 0x597410,
+	HASH_JAE = 0xb87f655,
+	HASH_JB = 0x597411,
+	HASH_JBE = 0xb87f676,
+	HASH_JE = 0x597414,
+	HASH_JNE = 0xb87f802,
+	HASH_POP = 0xb8811b4,
+	HASH_IN = 0x5973fc,
+	HASH_OX = 0x5974cc,
+	HASH_AX = 0x5972fe,
+	HASH_BX = 0x59731f,
+	HASH_CX = 0x597340,
+	HASH_DX = 0x597361,
+
+};
+#endif

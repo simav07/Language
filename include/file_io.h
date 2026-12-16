@@ -47,7 +47,8 @@ struct FileStat {
 //! Functions for IO
 //! ---------------------------------------------------------
 
-err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo);
+err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo,
+                  bool splitLines = false);
 
 size_t StringsParser(char * buffer, char diffElem, StringInfo * lines);
 

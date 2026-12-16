@@ -2,6 +2,7 @@
 #include "include/tree/tree_io.h"
 #include "include/tree/tree_dump.h"
 #include "include/file_io.h"
+#include "include/ir.h"
 
 int main() {
 
@@ -32,12 +33,6 @@ int main() {
 
     RunTokenizer(&tkn);
 
-    printf("TOKENS:\n");
-
-    for (size_t i = 0; i < tkn.token_size; i++) {
-        printf("%zu) %d\n", i, tkn.tokens[i].node->type);
-    }
-
     Parser parser = {};
     FunctionTable func_table = {};
     VariableTable var_table = {};
@@ -53,6 +48,11 @@ int main() {
     IS_ERR_OK(PrepareHTML(&stream));
 
     TreeDump(stream, tree.ficPointer, parser.name_table);
+
+    FILE * ir_file = NULL;
+    IS_ERR_OK(PreapareIR(&ir_file, "test_ir.txt"));
+
+    IS_ERR_OK(WriteProgramIR(ir_file, &tree, &parser));
 
     ParserDtor(&parser);
     TokenizerDtor(&tkn);

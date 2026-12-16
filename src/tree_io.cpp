@@ -3,10 +3,15 @@
 #include "../include/operations.h"
 // #include "../include/variables.h"
 #include "../include/frontend/lexer.h"
+#include "../include/ir.h"
+
+#include <charconv>
+#include <ctype.h>
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
 static err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
+static const char * ReadASTValue(const char * buffer, enum NODE_TYPES * type, treeElem_t * value);
 
 void PrintTreePrefix(FILE * stream, const treeNode_t * node, const NameTable * table) {
 
@@ -100,7 +105,7 @@ err_t FillBuffer(const char * filename, char ** buffer) {
     return ERR_OK;
 }
 
-// const char * buffer = "(30(10##)(20##))";
+// const char * buffer = "(\"30\"(\"10\"##)(\"20\"##))";
 
 err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree, varTable_t * table) {
 
@@ -163,6 +168,124 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree,
     return ERR_RESTORE;
 } 
 
+err_t ReadAST(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree) {
+
+    ASSERT(buffer);
+    ASSERT(*buffer);
+    ASSERT(newTree);
+
+    *newTree = NULL;
+
+    while (isspace((unsigned char)**buffer)) (*buffer)++;
+
+    if (**buffer == '#') {
+        (*buffer)++;
+        return ERR_OK;
+    }
+
+    if (**buffer != '(') return ERR_RESTORE;
+
+    treeElem_t newValue = {};
+    enum NODE_TYPES type = NODE_NONE;
+    const char * nextPtr = ReadASTValue(*buffer + 1, &type, &newValue);
+    if (!nextPtr) return ERR_GET_ORDER;
+    *buffer = nextPtr;
+
+    treeNode_t * newNode = CreateNode(type, newValue);
+    if (!newNode) return ERR_MAKE_NODE;
+
+    err_t leftStat = ReadAST(buffer, newNode, &newNode->left);
+    if (leftStat != ERR_OK) {
+        DeleteSubTree(newNode);
+        return leftStat;
+    }
+
+    err_t rightStat = ReadAST(buffer, newNode, &newNode->right);
+    if (rightStat != ERR_OK) {
+        DeleteSubTree(newNode);
+        return rightStat;
+    }
+
+    while (isspace((unsigned char)**buffer)) (*buffer)++;
+
+    if (**buffer != ')') {
+        DeleteSubTree(newNode);
+        return ERR_RESTORE;
+    }
+
+    (*buffer)++;
+    newNode->parent = parent;
+    *newTree = newNode;
+    return ERR_OK;
+}
+
+static const char * ReadASTValue(const char * buffer, enum NODE_TYPES * type, treeElem_t * value) {
+
+    char nodeData[MAX_NODE_MESSAGE] = "";
+    int offset = 0;
+    if (sscanf(buffer, "\"%" LEN_LIMIT "[^\"]\"%n", nodeData, &offset) != 1 || offset == 0)
+        return NULL;
+
+    const char * nextPtr = buffer + offset;
+    char * end = NULL;
+
+    if (strcmp(nodeData, "CONST") == 0) {
+        value->constVal = strtod(nextPtr, &end);
+        if (end == nextPtr) return NULL;
+
+        *type = NODE_CONST;
+        return end;
+    }
+
+    char * data = strchr(nodeData, ':');
+    if (!data) return NULL;
+    *data++ = '\0';
+
+    if (strcmp(nodeData, "SEP") == 0) {
+        if (data[0] == '\0' || data[1] != '\0') return NULL;
+
+        for (size_t i = 0; i < SEPARATORS_SIZE; i++) {
+            if (data[0] != SEPARATORS[i].symbol) continue;
+
+            *type = NODE_SEPARATOR;
+            value->sepVal = SEPARATORS[i].type;
+            return nextPtr;
+        }
+
+        return NULL;
+    }
+
+    while (isspace((unsigned char)*data)) data++;
+    if (*data == '+' && isdigit((unsigned char)data[1])) data++;
+
+    nameId_t id = 0;
+    const char * dataEnd = data + strlen(data);
+    auto readStat = std::from_chars(data, dataEnd, id);
+    if (readStat.ec != std::errc{} || readStat.ptr != dataEnd || id < 0)
+        return NULL;
+
+    if (strcmp(nodeData, "OP") == 0) {
+        if (id >= OP_COUNT) return NULL;
+        *type = NODE_OP;
+        value->opVal = (operValue_t)id;
+    }
+    else if (strcmp(nodeData, "KEYWORD") == 0) {
+        if (id >= KW_UNKNOWN) return NULL;
+        *type = NODE_KEYWORD;
+        value->keyVal = (keyValue_t)id;
+    }
+    else {
+        if (strcmp(nodeData, "IDENT") == 0)      *type = NODE_IDENTIFIER;
+        else if (strcmp(nodeData, "FUNC") == 0)  *type = NODE_FUNCTION;
+        else if (strcmp(nodeData, "CALL") == 0)  *type = NODE_CALL;
+        else return NULL;
+
+        value->nameId = id;
+    }
+
+    return nextPtr;
+}
+
 const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data, varTable_t * table) {
 
     ASSERT(beginData);
@@ -171,7 +294,7 @@ const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem
 
     char buffer[MAX_NODE_MESSAGE] = "";
     int offset = 0;
-    err_t readStat = sscanf(beginData, "%" LEN_LIMIT "[^)#(]%n", buffer, &offset);
+    err_t readStat = sscanf(beginData, "\"%" LEN_LIMIT "[^\"]\"%n", buffer, &offset);
     if (readStat != 1) return NULL;
 
     err_t setStat = SetNodeData(buffer, type, data, table);
@@ -273,40 +396,48 @@ static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
     return ERR_GET_OP;
 }
 
-void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable * table) {
+void PrintNodeValue(FILE * stream, const treeNode_t * node, const NameTable *) {
 
     ASSERT(stream);
-    ASSERT(node);  // TODO: add ""
+    ASSERT(node);
+
+    fprintf(stream, "\"");
 
     switch (node->type) {
 
         case (NODE_CONST):
-            fprintf(stream, "%lg", node->value.constVal);
-            break;
+            fprintf(stream, "CONST\"%.17g", node->value.constVal);
+            return;
 
         case (NODE_CALL):
-        case (NODE_FUNCTION):
-        case (NODE_IDENTIFIER): {
-            
-            fprintf(stream, "%s", table->names[node->value.nameId].name);
+            fprintf(stream, "CALL:%zd", node->value.nameId);
             break;
-        }
+
+        case (NODE_FUNCTION):
+            fprintf(stream, "FUNC:%zd", node->value.nameId);
+            break;
+
+        case (NODE_IDENTIFIER):
+            fprintf(stream, "IDENT:%zd", node->value.nameId);
+            break;
 
         case (NODE_KEYWORD):
-            fprintf(stream, "%s", KEYWORDS[node->value.keyVal].name);
+            fprintf(stream, "KEYWORD:%d", node->value.keyVal);
             break;
 
         case (NODE_OP):
-            fprintf(stream, "%s", OPERATORS[node->value.opVal].name);
+            fprintf(stream, "OP:%d", node->value.opVal);
             break;
 
         case (NODE_SEPARATOR):
-            fprintf(stream, "%c", SEPARATORS[node->value.sepVal].symbol);
+            fprintf(stream, "SEP:%c", SEPARATORS[node->value.sepVal].symbol);
             break;
 
         default:
             fprintf(stream, "INVALID_TYPE"); break;
     }
+
+    fprintf(stream, "\"");
 }
 
 void PrintNodeType(FILE * stream, const treeNode_t * node) {

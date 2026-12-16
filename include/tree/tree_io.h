@@ -17,6 +17,8 @@ err_t FillBuffer(const char * filename, char ** buffer);
 
 // err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree, varTable_t * table);
 
+err_t ReadAST(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree);
+
 const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data, varTable_t * table);
 
 err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value, varTable_t * table);
