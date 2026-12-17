@@ -5,7 +5,10 @@ struct Codegen {
     FILE * stream;
     const VariableTable * globals;
     const VariableTable * locals;
+    size_t * next_label;
 };
+
+static err_t EmitBlock(const Codegen * codegen, const treeNode_t * block);
 
 static const Function * FindAsmFunction(const FunctionTable * table, nameId_t id) {
 
@@ -77,9 +80,59 @@ static err_t EmitExpr(const Codegen * codegen, const treeNode_t * node) {
     return ERR_OK;
 }
 
+static err_t EmitIf(const Codegen * codegen, const treeNode_t * node) {
+
+    const treeNode_t * body = node->right;
+    const treeNode_t * alternative = NULL;
+    if (body && body->type == NODE_KEYWORD && body->value.keyVal == KW_ELSE) {
+        alternative = body->right;
+        body = body->left;
+    }
+
+    size_t label = (*codegen->next_label)++;
+    err_t stat = EmitExpr(codegen, node->left);
+    IS_ERR_OK(stat);
+    fprintf(codegen->stream, "PUSH 0\nJE :if%zu\n", label);
+
+    stat = EmitBlock(codegen, body);
+    IS_ERR_OK(stat);
+
+    if (!alternative) {
+        fprintf(codegen->stream, ":if%zu\n", label);
+        return ERR_OK;
+    }
+
+    fprintf(codegen->stream, "JUMP :end%zu\n:if%zu\n", label, label);
+    stat = EmitBlock(codegen, alternative);
+    IS_ERR_OK(stat);
+    fprintf(codegen->stream, ":end%zu\n", label);
+    return ERR_OK;
+}
+
+static err_t EmitWhile(const Codegen * codegen, const treeNode_t * node) {
+
+    size_t label = (*codegen->next_label)++;
+    fprintf(codegen->stream, ":while%zu\n", label);
+
+    err_t stat = EmitExpr(codegen, node->left);
+    IS_ERR_OK(stat);
+    fprintf(codegen->stream, "PUSH 0\nJE :wend%zu\n", label);
+
+    stat = EmitBlock(codegen, node->right);
+    IS_ERR_OK(stat);
+    fprintf(codegen->stream, "JUMP :while%zu\n:wend%zu\n", label, label);
+    return ERR_OK;
+}
+
 static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
 
     if (!node) return ERR_GET_ORDER;
+
+    if (node->type == NODE_KEYWORD && node->value.keyVal == KW_IF)
+        return EmitIf(codegen, node);
+
+    if (node->type == NODE_KEYWORD && node->value.keyVal == KW_WHILE)
+        return EmitWhile(codegen, node);
 
     if (node->type == NODE_KEYWORD && node->value.keyVal == KW_RETURN) {
         err_t stat = EmitExpr(codegen, node->left);
@@ -91,7 +144,7 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
     if (node->type == NODE_KEYWORD && node->value.keyVal == KW_VAR)
         node = node->left;
 
-    if (!node || node->type != NODE_OP || node->value.opVal != OP_ASSIGN ||
+    if (node->type != NODE_OP || node->value.opVal != OP_ASSIGN ||
         !node->left || node->left->type != NODE_IDENTIFIER) return ERR_COMMAND;
 
     err_t stat = EmitExpr(codegen, node->right);
@@ -111,12 +164,31 @@ static err_t EmitFunction(const Codegen * codegen, const treeNode_t * node,
 
     fprintf(codegen->stream, "\n:f%zd\n", id);
 
-    for (const treeNode_t * seq = node->right->left; seq; seq = seq->right) {
-        err_t stat = EmitStatement(&local, seq->left);
-        IS_ERR_OK(stat);
-    }
+    IS_ERR_OK(EmitBlock(&local, node->right));
 
     fprintf(codegen->stream, "PUSH 0\nRET\n");
+    return ERR_OK;
+}
+
+static err_t EmitBlock(const Codegen * codegen, const treeNode_t * block) {
+
+    ASSERT(codegen);
+    ASSERT(block);
+
+    if (!block || block->type  != NODE_SEPARATOR
+        || block->value.sepVal != SEP_LBRACE)  return ERR_ASM_BLOCK;
+
+    treeNode_t * semicolon = block->left;
+
+    while (semicolon) {
+        treeNode_t * statement = semicolon->left;
+        if (!statement) return ERR_ASM_BLOCK;
+
+        IS_ERR_OK(EmitStatement(codegen, statement));
+
+        semicolon = semicolon->right;
+    }
+
     return ERR_OK;
 }
 
@@ -130,7 +202,8 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
     ASSERT(globals);
     ASSERT(funcs);
 
-    Codegen codegen = {stream, globals, NULL};
+    size_t next_label = 0;
+    Codegen codegen = {stream, globals, NULL, &next_label};
     const treeNode_t * root = tree->ficPointer->left;
     const Function * entry = NULL;
 

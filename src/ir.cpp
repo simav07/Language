@@ -296,10 +296,6 @@ static void ClearIRTables(NameTable * names, VariableTable * globals, FunctionTa
         free(locals);
     }
     free(funcs->functions);
-
-    *names = {};
-    *globals = {};
-    *funcs = {};
 }
 
 err_t ReadProgramIR(const char * filename, binTree * tree, NameTable * names,
