@@ -5,10 +5,14 @@ struct Codegen {
     FILE * stream;
     const VariableTable * globals;
     const VariableTable * locals;
+    const FunctionTable * funcs;
     size_t * next_label;
 };
 
 static err_t EmitBlock(const Codegen * codegen, const treeNode_t * block);
+static err_t EmitCall(const Codegen * codegen, const treeNode_t * node);
+
+static err_t PushParameters(const Codegen * codegen, const treeNode_t * param, const size_t max_count);
 
 static const Function * FindAsmFunction(const FunctionTable * table, nameId_t id) {
 
@@ -59,6 +63,8 @@ static err_t EmitExpr(const Codegen * codegen, const treeNode_t * node) {
 
     if (node->type == NODE_IDENTIFIER)
         return EmitVariable(codegen, node->value.nameId, "PUSH");
+    if (node->type == NODE_CALL)
+        return EmitCall(codegen, node);
 
     if (node->type != NODE_OP) return ERR_COMMAND;
 
@@ -134,6 +140,13 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
     if (node->type == NODE_KEYWORD && node->value.keyVal == KW_WHILE)
         return EmitWhile(codegen, node);
 
+    if (node->type == NODE_CALL) {
+        err_t stat = EmitCall(codegen, node);
+        IS_ERR_OK(stat);
+        fprintf(codegen->stream, "POP DX\n");
+        return ERR_OK;
+    }
+
     if (node->type == NODE_KEYWORD && node->value.keyVal == KW_RETURN) {
         err_t stat = EmitExpr(codegen, node->left);
         IS_ERR_OK(stat);
@@ -152,11 +165,10 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
     return EmitVariable(codegen, node->left->value.nameId, "POP");
 }
 
-static err_t EmitFunction(const Codegen * codegen, const treeNode_t * node,
-                          const FunctionTable * funcs) {
+static err_t EmitFunction(const Codegen * codegen, const treeNode_t * node) {
 
     nameId_t id = node->value.nameId;
-    const Function * func = FindAsmFunction(funcs, id);
+    const Function * func = FindAsmFunction(codegen->funcs, id);
     if (!func) return ERR_FUNCTION_SET;
 
     Codegen local = *codegen;
@@ -192,6 +204,73 @@ static err_t EmitBlock(const Codegen * codegen, const treeNode_t * block) {
     return ERR_OK;
 }
 
+static err_t EmitCall(const Codegen * codegen, const treeNode_t * node) {
+
+    ASSERT(node);
+    ASSERT(codegen);
+    if (node->type != NODE_CALL)
+        return ERR_CALL;
+    if (node->left && node->left->type != NODE_SEPARATOR)
+        return ERR_PARAMS;
+            
+    nameId_t id = node->value.nameId;
+    const Function * function = FindAsmFunction(codegen->funcs, id);
+    if (!function || !function->isDefined)
+        return ERR_CALL;
+
+    size_t offset = codegen->locals->size;
+
+    err_t stat = PushParameters(codegen, node->left, function->args_count);
+    IS_ERR_OK(stat);
+
+    // REMOVE BX
+    fprintf(codegen->stream, "PUSH BX\nPUSH %zu\nADD\nPOP BX\n", offset);
+    
+    for (size_t i = function->args_count; i > 0; i--) {
+        fprintf(codegen->stream, "POP [BX+%zu]\n", i - 1);
+    }
+
+    fprintf(codegen->stream, "CALL :f%zd\n", id);
+
+    fprintf(codegen->stream, "PUSH BX\nPUSH %zu\nSUB\nPOP BX\n", offset);
+
+    return ERR_OK;
+}
+
+static err_t PushParameters(const Codegen * codegen, const treeNode_t * param, const size_t max_count) {
+
+    ASSERT(codegen);
+
+    size_t count = 0;
+    
+    for (; param; param = param->right) {
+        if (count >= max_count) return ERR_PARAMS;
+
+        err_t stat = EmitExpr(codegen, param->left);
+        IS_ERR_OK(stat);
+        count++;
+    }
+
+    return count == max_count ? ERR_OK : ERR_PARAMS;
+}
+
+static err_t PutParameters(const Codegen * codegen) {
+
+    ASSERT(codegen);
+    ASSERT(codegen->locals);
+    ASSERT(codegen->locals->variables);
+
+    ParserVariable * variables = codegen->locals->variables;
+    size_t size = codegen->locals->size;
+
+    for (size_t i = 0; i < size; i++) {
+        fprintf(codegen->stream, "PUSH ");
+        fprintf(codegen->stream, "POP [BX+%zu]\n", variables[i].memory_offset);
+    }
+
+    return ERR_OK;
+}
+
 err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
                   const VariableTable * globals, const FunctionTable * funcs) {
 
@@ -203,7 +282,7 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
     ASSERT(funcs);
 
     size_t next_label = 0;
-    Codegen codegen = {stream, globals, NULL, &next_label};
+    Codegen codegen = {stream, globals, NULL, funcs, &next_label};
     const treeNode_t * root = tree->ficPointer->left;
     const Function * entry = NULL;
 
@@ -215,7 +294,7 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
             nameId_t id = node->value.nameId;
             if (node->right && id >= 0 && (size_t)id < names->size &&
                 strcmp(names->names[id].name, "main") == 0)
-                entry = FindAsmFunction(funcs, id);
+                entry = FindAsmFunction(codegen.funcs, id);
         }
         else {
             err_t stat = EmitStatement(&codegen, node);
@@ -230,7 +309,7 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
         const treeNode_t * node = seq->left;
         if (node->type != NODE_FUNCTION || !node->right) continue;
 
-        err_t stat = EmitFunction(&codegen, node, funcs);
+        err_t stat = EmitFunction(&codegen, node);
         IS_ERR_OK(stat);
     }
 

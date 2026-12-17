@@ -787,8 +787,8 @@ err_t MemRegConstCode(uint8_t defaultMask, uint8_t * commandCode,
     
     *commandCode = (defaultMask | regMask | constMask | ramMask);
     
-    argValues->value1 = regCode;
-    argValues->value2 = *newConst;
+    argValues->value1 = *newConst;
+    argValues->value2 = regCode;
     argValues->usedArgs = 2;
     
     return ERR_OK;

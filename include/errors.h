@@ -64,6 +64,7 @@ enum ERRORS {
     ERR_NOT_NAME,
     ERR_FUNC_CREATE,
     ERR_FUNCTION_SET,
+    ERR_PARAMS,
 
     ERR_GET_G,
 

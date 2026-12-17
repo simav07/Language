@@ -73,11 +73,12 @@ static treeNode_t * GetStatement(Parser * parser) {
 
     if (IsKeyword(parser, KW_IF))     return GetIf(parser);
     if (IsKeyword(parser, KW_WHILE))  return GetWhile(parser);
-    if (IsKeyword(parser, KW_RETURN)) return GetReturn(parser);
 
     treeNode_t * node = NULL;
 
-    if (IsKeyword(parser, KW_VAR))
+    if (IsKeyword(parser, KW_RETURN))
+        node = GetReturn(parser);
+    else if (IsKeyword(parser, KW_VAR))
         node = GetVar(parser);
     else if (IsNodeType(parser, NODE_IDENTIFIER)) {
 
@@ -86,9 +87,9 @@ static treeNode_t * GetStatement(Parser * parser) {
         treeNode_t * next = parser->tokens[parser->cursor + 1].node;
 
         if (next->type == NODE_SEPARATOR && next->value.sepVal == SEP_LPAREN)
-            return GetCall(parser);
-
-        node = GetA(parser);
+            node = GetCall(parser);
+        else
+            node = GetA(parser);
     }
 
     if (!node || parser->cursor == parser->max_size) return NULL;
@@ -275,7 +276,8 @@ treeNode_t * GetFunc(Parser * parser) {
     // GetNextNode(parser);
 
     else if (IsSeparator(parser, SEP_LBRACE)) {
-        if (!IsFuncExists(name->value.nameId, parser->func_table))
+        const Function * declared = GetFunctionStruct(parser, func);
+        if (!declared || declared->args_count != CountArgs(params))
             return NULL;
     }
 
