@@ -1,3 +1,4 @@
+#include "../include/backend/asm_dsl.h"
 #include "../include/frontend/frontend.h"
 #include "../include/tree/tree.h"
 
@@ -23,7 +24,7 @@ static const Function * FindAsmFunction(const FunctionTable * table, nameId_t id
     return NULL;
 }
 
-static err_t EmitVariable(const Codegen * codegen, nameId_t id, const char * command) {
+static err_t EmitVariable(const Codegen * codegen, nameId_t id, bool load) {
 
     const VariableTable * locals = codegen->locals;
     if (locals) {
@@ -31,7 +32,8 @@ static err_t EmitVariable(const Codegen * codegen, nameId_t id, const char * com
             const ParserVariable * var = &locals->variables[i];
             if (var->name_index != (size_t)id) continue;
 
-            fprintf(codegen->stream, "%s [BX+%zu]\n", command, var->memory_offset);
+            if (load) ASM_PUSH("[BX+%zu]", var->memory_offset);
+            else      ASM_POP("[BX+%zu]", var->memory_offset);
             return ERR_OK;
         }
     }
@@ -41,7 +43,8 @@ static err_t EmitVariable(const Codegen * codegen, nameId_t id, const char * com
         const ParserVariable * var = &globals->variables[i];
         if (var->name_index != (size_t)id) continue;
 
-        fprintf(codegen->stream, "%s [%zu]\n", command, var->memory_offset);
+        if (load) ASM_PUSH("[%zu]", var->memory_offset);
+        else      ASM_POP("[%zu]", var->memory_offset);
         return ERR_OK;
     }
 
@@ -57,32 +60,32 @@ static err_t EmitExpr(const Codegen * codegen, const treeNode_t * node) {
         if (!isfinite(value))
             return ERR_GET_CONST;
 
-        fprintf(codegen->stream, "PUSH %d\n", (int)value);
+        ASM_PUSH("%d", (int)value);
         return ERR_OK;
     }
 
     if (node->type == NODE_IDENTIFIER)
-        return EmitVariable(codegen, node->value.nameId, "PUSH");
+        return EmitVariable(codegen, node->value.nameId, true);
     if (node->type == NODE_CALL)
         return EmitCall(codegen, node);
 
     if (node->type != NODE_OP) return ERR_COMMAND;
 
-    const char * command = NULL;
-    switch (node->value.opVal) {
-        case OP_ADD: command = "ADD"; break;
-        case OP_SUB: command = "SUB"; break;
-        case OP_MUL: command = "MUL"; break;
-        case OP_DIV: command = "DIV"; break;
-        default: return ERR_GET_OP;
-    }
+    operValue_t operation = node->value.opVal;
+    if (operation < OP_ADD || operation > OP_DIV) return ERR_GET_OP;
 
     err_t leftStat = EmitExpr(codegen, node->left);
     IS_ERR_OK(leftStat);
     err_t rightStat = EmitExpr(codegen, node->right);
     IS_ERR_OK(rightStat);
 
-    fprintf(codegen->stream, "%s\n", command);
+    switch (operation) {
+        case OP_ADD: ASM_ADD(); break;
+        case OP_SUB: ASM_SUB(); break;
+        case OP_MUL: ASM_MUL(); break;
+        case OP_DIV: ASM_DIV(); break;
+        default: return ERR_GET_OP;
+    }
     return ERR_OK;
 }
 
@@ -98,35 +101,39 @@ static err_t EmitIf(const Codegen * codegen, const treeNode_t * node) {
     size_t label = (*codegen->next_label)++;
     err_t stat = EmitExpr(codegen, node->left);
     IS_ERR_OK(stat);
-    fprintf(codegen->stream, "PUSH 0\nJE :if%zu\n", label);
+    ASM_PUSH("0");
+    ASM_JE("if%zu", label);
 
     stat = EmitBlock(codegen, body);
     IS_ERR_OK(stat);
 
     if (!alternative) {
-        fprintf(codegen->stream, ":if%zu\n", label);
+        ASM_LABEL("if%zu", label);
         return ERR_OK;
     }
 
-    fprintf(codegen->stream, "JUMP :end%zu\n:if%zu\n", label, label);
+    ASM_JUMP("end%zu", label);
+    ASM_LABEL("if%zu", label);
     stat = EmitBlock(codegen, alternative);
     IS_ERR_OK(stat);
-    fprintf(codegen->stream, ":end%zu\n", label);
+    ASM_LABEL("end%zu", label);
     return ERR_OK;
 }
 
 static err_t EmitWhile(const Codegen * codegen, const treeNode_t * node) {
 
     size_t label = (*codegen->next_label)++;
-    fprintf(codegen->stream, ":while%zu\n", label);
+    ASM_LABEL("while%zu", label);
 
     err_t stat = EmitExpr(codegen, node->left);
     IS_ERR_OK(stat);
-    fprintf(codegen->stream, "PUSH 0\nJE :wend%zu\n", label);
+    ASM_PUSH("0");
+    ASM_JE("wend%zu", label);
 
     stat = EmitBlock(codegen, node->right);
     IS_ERR_OK(stat);
-    fprintf(codegen->stream, "JUMP :while%zu\n:wend%zu\n", label, label);
+    ASM_JUMP("while%zu", label);
+    ASM_LABEL("wend%zu", label);
     return ERR_OK;
 }
 
@@ -143,14 +150,14 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
     if (node->type == NODE_CALL) {
         err_t stat = EmitCall(codegen, node);
         IS_ERR_OK(stat);
-        fprintf(codegen->stream, "POP DX\n");
+        ASM_POP("DX");
         return ERR_OK;
     }
 
     if (node->type == NODE_KEYWORD && node->value.keyVal == KW_RETURN) {
         err_t stat = EmitExpr(codegen, node->left);
         IS_ERR_OK(stat);
-        fprintf(codegen->stream, "RET\n");
+        ASM_RET();
         return ERR_OK;
     }
 
@@ -162,7 +169,7 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
 
     err_t stat = EmitExpr(codegen, node->right);
     IS_ERR_OK(stat);
-    return EmitVariable(codegen, node->left->value.nameId, "POP");
+    return EmitVariable(codegen, node->left->value.nameId, false);
 }
 
 static err_t EmitFunction(const Codegen * codegen, const treeNode_t * node) {
@@ -174,11 +181,13 @@ static err_t EmitFunction(const Codegen * codegen, const treeNode_t * node) {
     Codegen local = *codegen;
     local.locals = func->local_table;
 
-    fprintf(codegen->stream, "\n:f%zd\n", id);
+    ASM("");
+    ASM_LABEL("f%zd", id);
 
     IS_ERR_OK(EmitBlock(&local, node->right));
 
-    fprintf(codegen->stream, "PUSH 0\nRET\n");
+    ASM_PUSH("0");
+    ASM_RET();
     return ERR_OK;
 }
 
@@ -218,21 +227,20 @@ static err_t EmitCall(const Codegen * codegen, const treeNode_t * node) {
     if (!function || !function->isDefined)
         return ERR_CALL;
 
-    size_t offset = codegen->locals->size;
+    size_t offset = codegen->locals ? codegen->locals->size : 0;
 
     err_t stat = PushParameters(codegen, node->left, function->args_count);
     IS_ERR_OK(stat);
 
-    // REMOVE BX
-    fprintf(codegen->stream, "PUSH BX\nPUSH %zu\nADD\nPOP BX\n", offset);
+    ASM_SHIFT_BX(offset);
     
     for (size_t i = function->args_count; i > 0; i--) {
-        fprintf(codegen->stream, "POP [BX+%zu]\n", i - 1);
+        ASM_POP("[BX+%zu]", i - 1);
     }
 
-    fprintf(codegen->stream, "CALL :f%zd\n", id);
+    ASM_CALL("f%zd", id);
 
-    fprintf(codegen->stream, "PUSH BX\nPUSH %zu\nSUB\nPOP BX\n", offset);
+    ASM_RESTORE_BX(offset);
 
     return ERR_OK;
 }
@@ -282,9 +290,13 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
     ASSERT(funcs);
 
     size_t next_label = 0;
-    Codegen codegen = {stream, globals, NULL, funcs, &next_label};
+    Codegen program = {stream, globals, NULL, funcs, &next_label};
+    const Codegen * codegen = &program;
     const treeNode_t * root = tree->ficPointer->left;
     const Function * entry = NULL;
+
+    ASM_PUSH("%zu", globals->size);
+    ASM_POP("BX");
 
     for (const treeNode_t * seq = root; seq; seq = seq->right) {
         const treeNode_t * node = seq->left;
@@ -294,22 +306,23 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
             nameId_t id = node->value.nameId;
             if (node->right && id >= 0 && (size_t)id < names->size &&
                 strcmp(names->names[id].name, "main") == 0)
-                entry = FindAsmFunction(codegen.funcs, id);
+                entry = FindAsmFunction(codegen->funcs, id);
         }
         else {
-            err_t stat = EmitStatement(&codegen, node);
+            err_t stat = EmitStatement(codegen, node);
             IS_ERR_OK(stat);
         }
     }
 
     if (!entry || entry->args_count != 0) return ERR_FUNCTION_SET;
-    fprintf(stream, "PUSH %zu\nPOP BX\nCALL :f%zd\nHLT\n", globals->size, entry->name_id);
+    ASM_CALL("f%zd", entry->name_id);
+    ASM_HLT();
 
     for (const treeNode_t * seq = root; seq; seq = seq->right) {
         const treeNode_t * node = seq->left;
         if (node->type != NODE_FUNCTION || !node->right) continue;
 
-        err_t stat = EmitFunction(&codegen, node);
+        err_t stat = EmitFunction(codegen, node);
         IS_ERR_OK(stat);
     }
 
