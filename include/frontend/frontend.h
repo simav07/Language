@@ -75,6 +75,8 @@ struct Parser {
     bool is_function;
     Function * current_func;
 
+    Comment * comments;
+    size_t comment_size;
     const char * source;
 };
 

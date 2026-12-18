@@ -1,3 +1,4 @@
+#include "../include/array.h"
 #include "../include/tree/tree_dump.h"
 #include "../include/tree/tree_io.h"
 
@@ -7,6 +8,7 @@
 #include <errno.h>
 
 static const size_t MAX_PATH_LEN = 256;
+static const size_t MIN_DUMP_CAPACITY = 16;
 const size_t MAX_NAME_LEN        = 64;
 
 static char pictureFolder[MAX_PATH_LEN] = "graphs";
@@ -43,19 +45,11 @@ static err_t AddDumpNode(nodeArray_t * nodes, const treeNode_t * node) {
 
     if (nodes->size == nodes->capacity) {
 
-        size_t capacity = 16;
-        if (nodes->capacity != 0) {
-            if (nodes->capacity > SIZE_MAX / 2) return ERR_MEMORY;
-            capacity = nodes->capacity * 2;
-        }
-        if (capacity > SIZE_MAX / sizeof(*nodes->data)) return ERR_MEMORY;
-
-        const treeNode_t ** data = (const treeNode_t **)realloc(nodes->data,
-                                                             capacity * sizeof(*nodes->data));
+        const treeNode_t ** data = (const treeNode_t **)Resize(nodes->data, nodes->size, &nodes->capacity,
+                                                              sizeof(*nodes->data), MIN_DUMP_CAPACITY);
         if (data == NULL) return ERR_MEMORY;
 
         nodes->data = data;
-        nodes->capacity = capacity;
     }
 
     nodes->data[nodes->size++] = node;

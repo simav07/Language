@@ -12,8 +12,10 @@ treeNode_t * GetParams(Parser * parser);
 treeNode_t * GetCall  (Parser * parser);
 treeNode_t * GetArgs  (Parser * parser);
 treeNode_t * GetReturn(Parser * parser);
+treeNode_t * GetPrint(Parser * parser);
 
 treeNode_t * GetE(Parser * parser);
+treeNode_t * GetSum(Parser * parser);
 treeNode_t * GetT(Parser * parser);
 treeNode_t * GetP(Parser * parser);
 treeNode_t * GetD(Parser * parser);
@@ -32,8 +34,11 @@ treeNode_t * GetG(Parser * parser) {
 
     while (parser->cursor < parser->max_size) {
 
+        size_t first_token = parser->cursor;
         treeNode_t * node = GetGlobalStatement(parser);
         if (!node) return NULL;
+        parser->tokens[first_token].statement = node;
+        parser->tokens[parser->cursor - 1].statement_end = node;
 
         treeNode_t * sequence = CreateTypeNode(NODE_SEPARATOR, MakeSepValue(SEP_SEMICOLON), node, NULL);
         if (!sequence) return NULL;
@@ -78,6 +83,8 @@ static treeNode_t * GetStatement(Parser * parser) {
 
     if (IsKeyword(parser, KW_RETURN))
         node = GetReturn(parser);
+    else if (IsKeyword(parser, KW_PRINT))
+        node = GetPrint(parser);
     else if (IsKeyword(parser, KW_VAR))
         node = GetVar(parser);
     else if (IsNodeType(parser, NODE_IDENTIFIER)) {
@@ -214,8 +221,11 @@ treeNode_t * GetBlock(Parser * parser) {
 
     while (parser->cursor < parser->max_size && !IsSeparator(parser, SEP_RBRACE)) {
 
+        size_t first_token = parser->cursor;
         treeNode_t * node = GetStatement(parser);
         if (!node) return NULL;
+        parser->tokens[first_token].statement = node;
+        parser->tokens[parser->cursor - 1].statement_end = node;
 
         treeNode_t * sequence = CreateTypeNode(NODE_SEPARATOR, MakeSepValue(SEP_SEMICOLON), node, NULL);
         if (!sequence) return NULL;
@@ -273,16 +283,15 @@ treeNode_t * GetFunc(Parser * parser) {
         return func;
     }
 
-    // GetNextNode(parser);
-
-    else if (IsSeparator(parser, SEP_LBRACE)) {
-        const Function * declared = GetFunctionStruct(parser, func);
-        if (!declared || declared->args_count != CountArgs(params))
-            return NULL;
-    }
-
-    else
+    if (!IsSeparator(parser, SEP_LBRACE)) return NULL;
+    Function * declared = GetFunctionStruct(parser, func);
+    if (!declared || declared->args_count != CountArgs(params))
         return NULL;
+    if (declared->isDefined) {
+        fprintf(stderr, "Function '%s' already defined\n",
+                parser->name_table->names[declared->name_id].name);
+        return NULL;
+    }
 
     CHECK_ERR_OK(SetFunctionEnter(parser, func), NULL);
 
@@ -301,6 +310,7 @@ treeNode_t * GetFunc(Parser * parser) {
         return NULL;
     }
 
+    declared->isDefined = true;
     return func;
 }
 
@@ -405,7 +415,43 @@ treeNode_t * GetReturn(Parser * parser) {
     return node;
 }
 
+treeNode_t * GetPrint(Parser * parser) {
+
+    PARSER_ASSERT(parser);
+
+    treeNode_t * node = GetNextNode(parser);
+    if (parser->cursor == parser->max_size || !IsSeparator(parser, SEP_LPAREN)) return NULL;
+
+    treeNode_t * value = GetP(parser);
+    if (!value || AttachLeft(node, value) != ERR_OK) return NULL;
+
+    return node;
+}
+
 treeNode_t * GetE(Parser * parser) {
+
+    PARSER_ASSERT(parser);
+
+    treeNode_t * val = GetSum(parser);
+    if (!val) return NULL;
+
+    while (parser->cursor < parser->max_size &&
+           (IsOperator(parser, OP_GT) || IsOperator(parser, OP_LT))) {
+
+        treeNode_t * operation = GetNextNode(parser);
+        treeNode_t * val2 = GetSum(parser);
+        if (!val2) return NULL;
+
+        if (AttachLeft(operation, val) != ERR_OK) return NULL;
+        if (AttachRight(operation, val2) != ERR_OK) return NULL;
+
+        val = operation;
+    }
+
+    return val;
+}
+
+treeNode_t * GetSum(Parser * parser) {
 
     PARSER_ASSERT(parser);
 
@@ -454,6 +500,21 @@ treeNode_t * GetT(Parser * parser) {
 treeNode_t * GetD(Parser * parser) {
 
     PARSER_ASSERT(parser);
+
+    if (parser->cursor < parser->max_size && IsOperator(parser, OP_SUB)) {
+
+        treeNode_t * operation = GetNextNode(parser);
+        treeNode_t * value = GetD(parser);
+        if (!value) return NULL;
+
+        treeNode_t * zero = CreateNode(NODE_CONST, MakeConstValue(0));
+        if (!zero) return NULL;
+
+        if (AttachLeft(operation, zero) != ERR_OK) return NULL;
+        if (AttachRight(operation, value) != ERR_OK) return NULL;
+
+        return operation;
+    }
 
     treeNode_t * val = GetP(parser);
     if (!val) return NULL;

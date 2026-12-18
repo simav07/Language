@@ -1,5 +1,6 @@
 #include <ctype.h>
 
+#include "../../include/array.h"
 #include "../../include/frontend/frontend.h"
 
 struct OperParams {
@@ -11,10 +12,9 @@ const char FIN_SYM = '$';
 
 const size_t MIN_TOKENS_QUANTITY = 20;
 
-#define RETURN_ERROR(tkn) ReturnSyntaxError(tkn, __FILE__, __PRETTY_FUNCTION__, __LINE__)
-
-#define CHECK_NODE(tkn, node)  if (!(node)) \
-                                    RETURN_ERROR(tkn)
+static void SetLexerError(Tokenizer * tkn) {
+    tkn->state = STATE_ERROR;
+}
 
 #define TKN_ASSERT(tkn) ASSERT(tkn);            \
                         ASSERT(tkn->buffer);    \
@@ -37,6 +37,7 @@ static void ReadNumber(Tokenizer * tkn);
 static void ReadIdentifier(Tokenizer * tkn);
 static void ReadOperator(Tokenizer * tkn);
 static void ReadSeparator(Tokenizer * tkn);
+static void ReadComment(Tokenizer * tkn);
 static void GetKeyword(Tokenizer * tkn, KeyTypes key_type);
 static void GetIdentifier(Tokenizer * tkn, const char * name);
 
@@ -64,21 +65,13 @@ err_t GetMathF(Tokenizer * tkn);
 err_t GetN(Tokenizer * tkn);
 */
 
-// struct FileBuffered {
-// file_name, buffer
-//}
-// REVIEW: 
-void ReturnSyntaxError(Tokenizer * tkn, const char * file,
-                          const char * function, int line);
-
-void RunTokenizer(Tokenizer * tkn) {
+err_t RunTokenizer(Tokenizer * tkn) {
 
     TKN_ASSERT(tkn);
 
     tkn->state = WAIT_ALL;
 
-    while ( tkn->state != STATE_END &&
-            tkn->state != STATE_ERROR ) {
+    while (tkn->state != STATE_END) {
 
         switch(tkn->state) {
 
@@ -102,14 +95,15 @@ void RunTokenizer(Tokenizer * tkn) {
                 ReadNumber(tkn);
                 break;
 
-            case (STATE_ERROR): RETURN_ERROR(tkn);
-            
-            case (STATE_END):   return;
-
-            default: ASSERT(0);
+            case STATE_ERROR:
+                fprintf(stderr, "Lexical error at byte %zu\n", tkn->cursor);
+                return ERR_GET_LEXEME;
+            default:
+                return ERR_GET_LEXEME;
         }
 
     }
+    return ERR_OK;
 }
 
 // ----------------------------------------------
@@ -124,7 +118,12 @@ static void WaitAll(Tokenizer * tkn) {
 
     const char * curr_lexeme = *tkn->buffer;
 
-    if (isdigit(*curr_lexeme)) {
+    if (*curr_lexeme == '#') {
+        ReadComment(tkn);
+        return;
+    }
+
+    if (isdigit((unsigned char)*curr_lexeme)) {
         tkn->state = READ_NUMBER;
         return;
     }
@@ -139,7 +138,7 @@ static void WaitAll(Tokenizer * tkn) {
         return;
     }
 
-    if (isalpha(*curr_lexeme)) {
+    if (isalpha((unsigned char)*curr_lexeme)) {
         tkn->state = READ_IDENTIFIER;
         return;
     }
@@ -149,7 +148,36 @@ static void WaitAll(Tokenizer * tkn) {
         return;
     }
 
+    if (!*curr_lexeme)
+        fprintf(stderr, "Expected '%c' before end of file\n", FIN_SYM);
+    else
+        fprintf(stderr, "Unexpected character '%c'\n", *curr_lexeme);
     tkn->state = STATE_ERROR;
+}
+
+static void ReadComment(Tokenizer * tkn) {
+
+    TKN_ASSERT(tkn);
+
+    const char * begin = *tkn->buffer + 1;
+    size_t length = strcspn(begin, "\n");
+
+    if (tkn->comment_size == tkn->comment_capacity) {
+        Comment * comments = (Comment *)Resize(tkn->comments, tkn->comment_size, &tkn->comment_capacity,
+                                                sizeof(Comment), MIN_TABLE_CAPACITY);
+        if (!comments) return SetLexerError(tkn);
+
+        tkn->comments = comments;
+    }
+
+    char * text = (char *)calloc(length + 1, sizeof(char));
+    if (!text) return SetLexerError(tkn);
+
+    memcpy(text, begin, length);
+    tkn->comments[tkn->comment_size++] = {text, tkn->cursor, tkn->token_size, NULL};
+
+    *tkn->buffer += length + 1;
+    tkn->cursor  += length + 1;
 }
 
 static void ReadIdentifier(Tokenizer * tkn) {
@@ -161,7 +189,7 @@ static void ReadIdentifier(Tokenizer * tkn) {
 
     int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &name, &offset);
     if (count != 1)
-        RETURN_ERROR(tkn);
+        return SetLexerError(tkn);
 
     *tkn->buffer += offset;
     tkn->cursor  += offset;
@@ -187,11 +215,11 @@ static void GetIdentifier(Tokenizer * tkn, const char * name) {
 
     err_t reg_stat = RegisterName(tkn->table, name, &newId);
     if (reg_stat != ERR_OK)
-       RETURN_ERROR(tkn);
+        return SetLexerError(tkn);
 
     treeNode_t * new_node = CreateNode(NODE_IDENTIFIER, MakeIdentifyValue(newId));
     if (!new_node)
-       RETURN_ERROR(tkn);
+        return SetLexerError(tkn);
 
     err_t set_state = SetToken(tkn, new_node);
 
@@ -360,13 +388,11 @@ err_t RegisterName(NameTable * table, const char * name, nameId_t * id) {
     if (FindIdentifierName(table, name, id)) return ERR_OK;
 
     if (table->size == table->capacity) {
-        if (table->capacity > SIZE_MAX / sizeof(*table->names) / 2) return ERR_MEMORY;
-        size_t capacity = table->capacity == 0 ? MIN_TABLE_CAPACITY : table->capacity * 2;
-        Name * new_table = (Name *)realloc(table->names, capacity * sizeof(Name));
+        Name * new_table = (Name *)Resize(table->names, table->size, &table->capacity,
+                                          sizeof(Name), MIN_TABLE_CAPACITY);
         if (!new_table) return ERR_MEMORY;
 
         table->names = new_table;
-        table->capacity = capacity;
     }
 
     char * nameCopy = strdup(name);
@@ -400,6 +426,10 @@ err_t TokenizerCtor(Tokenizer * tkn, const char ** source, NameTable * table) {
 
     tkn->tokens = tokens;
 
+    tkn->comments = NULL;
+    tkn->comment_size = 0;
+    tkn->comment_capacity = 0;
+
     return ERR_OK;
 }
 
@@ -408,6 +438,9 @@ err_t TokenizerDtor(Tokenizer * tkn) {
     ASSERT(tkn);
 
     free((void *)tkn->tokens);
+    for (size_t i = 0; i < tkn->comment_size; i++)
+        free(tkn->comments[i].text);
+    free(tkn->comments);
 
     return ERR_OK;
 }
@@ -443,13 +476,12 @@ static err_t PushToken(Tokenizer * tkn, const Token * token) {
 
     if (tkn->token_size >= tkn->token_capacity - 1) {
 
-        Token * new_tokens = (Token *)realloc(tkn->tokens,
-                                              sizeof(Token) * tkn->token_capacity * 2);
+        Token * new_tokens = (Token *)Resize(tkn->tokens, tkn->token_size, &tkn->token_capacity,
+                                             sizeof(Token), MIN_TOKENS_QUANTITY);
         if (!new_tokens)
             return ERR_PUSH_TOKEN;
         
         tkn->tokens = new_tokens;
-        tkn->token_capacity *= 2;
     }
 
     tkn->tokens[tkn->token_size] = *token;
@@ -465,30 +497,10 @@ void SkipSpaces(Tokenizer * tkn) {
     ASSERT(tkn);
     ASSERT(*tkn->buffer);
 
-    while (isspace(**tkn->buffer)) {
-        if (tkn->cursor > tkn->max_size)
-            RETURN_ERROR(tkn);
-
+    while (isspace((unsigned char)**tkn->buffer)) {
         ++(*tkn->buffer);
         ++tkn->cursor;
     }
-}
-
-void ReturnSyntaxError(Tokenizer * tkn, const char * file,
-                      const char * function, int line) {
-
-    ASSERT(tkn);
-
-    fprintf(stderr, BOLD_RED);
-    fprintf(stderr, "In %s:%d (%s): \nSyntax error!!!\n", file, line, function);
-    fprintf(stderr, "%s\n", *tkn->buffer - tkn->cursor);
-
-    for (size_t i = 0; i < tkn->cursor; i++)
-        fprintf(stderr, "~");
-
-    fprintf(stderr, "^~~~~~~~~~~~\n");
-    fprintf(stderr, RESET);
-    abort();
 }
 
 // -------------------------------------------------------------

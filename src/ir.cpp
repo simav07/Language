@@ -12,6 +12,7 @@ const char * IR_AST_TITLE   = "#AST:";
 const char * IR_NAMES_TITLE = "#NAMES:";
 const char * IR_VARS_TITLE  = "#VARS:";
 const char * IR_FUNCS_TITLE = "#FUNCTIONS:";
+const char * IR_COMMENTS_TITLE = "#COMMENTS:";
 
 const char * IR_NODE_IDENT   = "IDENT";
 const char * IR_NODE_KEYWORD = "KEYWORD";
@@ -68,6 +69,7 @@ err_t PreapareIR(FILE ** stream, const char * ir_name) {
 void PrintNamesIR(FILE * stream, NameTable * table);
 void PrintVariablesIR(FILE * stream, const Parser * parser);
 void PrintFuncsIR(FILE * stream, const FunctionTable * table);
+static void PrintCommentsIR(FILE * stream, const treeNode_t * root, const Parser * parser);
 
 err_t WriteProgramIR(FILE * stream, const binTree * tree, const Parser * parser) {
 
@@ -89,6 +91,8 @@ err_t WriteProgramIR(FILE * stream, const binTree * tree, const Parser * parser)
     fprintf(stream, "\n%s\n", IR_FUNCS_TITLE);
 
     PrintFuncsIR(stream, parser->func_table);
+
+    PrintCommentsIR(stream, tree->ficPointer->left, parser);
 
     return ERR_OK;
 }
@@ -136,6 +140,32 @@ void PrintFuncsIR(FILE * stream, const FunctionTable * table) {
         const Function * func = &table->functions[i];
         fprintf(stream, "%zd:%zu:%zu;\n", func->name_id,
                 func->args_count, func->local_table->size);
+    }
+}
+
+static bool FindCommentNode(const treeNode_t * node, const treeNode_t * target, size_t * id) {
+
+    if (!node) return false;
+    if (node == target) return true;
+
+    (*id)++;
+    return FindCommentNode(node->left, target, id) || FindCommentNode(node->right, target, id);
+}
+
+static void PrintCommentsIR(FILE * stream, const treeNode_t * root, const Parser * parser) {
+
+    bool printed_title = false;
+    for (size_t i = 0; i < parser->comment_size; i++) {
+        const Comment * comment = &parser->comments[i];
+        size_t id = 0;
+        if (!comment->node || !FindCommentNode(root, comment->node, &id)) continue;
+
+        if (!printed_title) {
+            fprintf(stream, "\n%s\n", IR_COMMENTS_TITLE);
+            printed_title = true;
+        }
+
+        fprintf(stream, "%zu:%s\n", id, comment->text);
     }
 }
 
@@ -249,6 +279,50 @@ static err_t ReadVariablesIR(const StringInfo * lines, size_t count, size_t name
     return ERR_OK;
 }
 
+static const treeNode_t * FindIRNode(const treeNode_t * node, size_t * id) {
+
+    if (!node || *id == 0) return node;
+
+    (*id)--;
+    const treeNode_t * found = FindIRNode(node->left, id);
+    return found ? found : FindIRNode(node->right, id);
+}
+
+static err_t ReadCommentsIR(const StringInfo * lines, size_t count,
+                            const treeNode_t * root, IRComments * comments) {
+
+    comments->items = (Comment *)calloc(count, sizeof(Comment));
+    if (count && !comments->items) return ERR_MEMORY;
+
+    for (size_t i = 0; i < count; i++) {
+        const char * line = lines[i].index;
+        if (!*line) continue;
+
+        size_t id = 0;
+        int offset = 0;
+        if (!isdigit(*line) ||
+            sscanf(line, "%zu:%n", &id, &offset) != 1 || offset == 0)
+            return ERR_READ_DATA;
+
+        const treeNode_t * node = FindIRNode(root, &id);
+        if (!node) return ERR_READ_DATA;
+
+        char * text = strdup(line + offset);
+        if (!text) return ERR_MEMORY;
+
+        comments->items[comments->size++] = {text, 0, 0, node};
+    }
+
+    return ERR_OK;
+}
+
+void FreeIRComments(IRComments * comments) {
+
+    for (size_t i = 0; i < comments->size; i++) free(comments->items[i].text);
+    free(comments->items);
+    *comments = {};
+}
+
 static size_t FindIRTitle(const StringInfo * lines, size_t count, const char * title) {
 
     for (size_t i = 0; i < count; i++) {
@@ -258,7 +332,8 @@ static size_t FindIRTitle(const StringInfo * lines, size_t count, const char * t
     return count;
 }
 
-static err_t ReadIRTables(char * buffer, NameTable * names, VariableTable * globals, FunctionTable * funcs) {
+static err_t ReadIRTables(char * buffer, const treeNode_t * root, NameTable * names,
+                           VariableTable * globals, FunctionTable * funcs, IRComments * comments) {
 
     size_t capacity = CountElems(buffer, '\n') + 1;
     StringInfo * lines = (StringInfo *)calloc(capacity, sizeof(StringInfo));
@@ -267,13 +342,18 @@ static err_t ReadIRTables(char * buffer, NameTable * names, VariableTable * glob
     size_t count = StringsParser(buffer, '\n', lines);
     size_t vars = FindIRTitle(lines, count, IR_VARS_TITLE);
     size_t functions = FindIRTitle(lines, count, IR_FUNCS_TITLE);
+    size_t comment_start = FindIRTitle(lines, count, IR_COMMENTS_TITLE);
     err_t stat = ERR_READ_DATA;
 
-    if (vars > 0 && vars < functions && functions < count &&
+    if (vars > 0 && vars < functions && functions < comment_start &&
         strcmp(lines[0].index, IR_NAMES_TITLE) == 0) {
-        stat = ReadNamesIR(lines + 1, vars - 1, names);
+        stat = ERR_OK;
+        if (comment_start < count)
+            stat = ReadCommentsIR(lines + comment_start + 1, count - comment_start - 1, root, comments);
         if (stat == ERR_OK)
-            stat = ReadFuncsIR(lines + functions + 1, count - functions - 1,
+            stat = ReadNamesIR(lines + 1, vars - 1, names);
+        if (stat == ERR_OK)
+            stat = ReadFuncsIR(lines + functions + 1, comment_start - functions - 1,
                                names->size, functions - vars - 1, funcs);
         if (stat == ERR_OK)
             stat = ReadVariablesIR(lines + vars + 1, functions - vars - 1, names->size, globals, funcs);
@@ -299,15 +379,16 @@ static void ClearIRTables(NameTable * names, VariableTable * globals, FunctionTa
 }
 
 err_t ReadProgramIR(const char * filename, binTree * tree, NameTable * names,
-                    VariableTable * globals, FunctionTable * funcs) {
+                    VariableTable * globals, FunctionTable * funcs, IRComments * comments) {
 
     ASSERT(filename);
     ASSERT(tree);
     ASSERT(names);
     ASSERT(globals);
     ASSERT(funcs);
+    ASSERT(comments);
 
-    if (tree->ficPointer || names->names || globals->variables || funcs->functions)
+    if (tree->ficPointer || names->names || globals->variables || funcs->functions || comments->items)
         return ERR_OCCUPIED;
 
     FileStat source = {};
@@ -324,7 +405,7 @@ err_t ReadProgramIR(const char * filename, binTree * tree, NameTable * names,
             stat = ReadAST(&cursor, tree->ficPointer, &tree->ficPointer->left);
         if (stat == ERR_OK) {
             while (isspace((unsigned char)*cursor)) cursor++;
-            stat = ReadIRTables((char *)cursor, names, globals, funcs);
+            stat = ReadIRTables((char *)cursor, tree->ficPointer->left, names, globals, funcs, comments);
         }
     }
     free(source.text_ptr);
@@ -332,6 +413,7 @@ err_t ReadProgramIR(const char * filename, binTree * tree, NameTable * names,
     if (stat != ERR_OK) {
         TreeDtor(tree);
         ClearIRTables(names, globals, funcs);
+        FreeIRComments(comments);
         return stat;
     }
 

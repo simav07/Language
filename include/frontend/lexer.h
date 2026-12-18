@@ -14,7 +14,7 @@ struct Lexeme {
 err_t TokenizerCtor(Tokenizer * tkn, const char ** source, NameTable * table);
 err_t TokenizerDtor(Tokenizer * tkn);
 
-void RunTokenizer(Tokenizer * tkn);
+err_t RunTokenizer(Tokenizer * tkn);
 
 err_t FillTokens(Tokenizer * tkn);
 

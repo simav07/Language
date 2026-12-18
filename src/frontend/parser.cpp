@@ -1,3 +1,5 @@
+#include <ctype.h>
+
 #include "../../include/frontend/frontend.h"
 
 // TODO: добавить указание строки с ошибкой и фиксить вывод ошибки
@@ -114,6 +116,8 @@ err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
     parser->name_table = tokenizer->table;
     parser->max_size   = tokenizer->token_size;
     parser->tokens     = tokenizer->tokens;
+    parser->comments   = tokenizer->comments;
+    parser->comment_size = tokenizer->comment_size;
     parser->source     = *tokenizer->buffer - tokenizer->cursor;
     parser->cursor     = 0;
 
@@ -137,6 +141,26 @@ err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
     return ERR_OK;
 }
 
+static void BindComments(Parser * parser) {
+
+    for (size_t i = 0; i < parser->comment_size; i++) {
+        Comment * comment = &parser->comments[i];
+
+        const char * line = parser->source + comment->position;
+        while (line > parser->source && line[-1] != '\n' && isspace((unsigned char)line[-1]))
+            line--;
+
+        size_t next = comment->next_token;
+        if (line == parser->source || line[-1] == '\n') {
+            if (next < parser->max_size)
+                comment->node = parser->tokens[next].statement;
+        }
+        else if (next > 0) {
+            comment->node = parser->tokens[next - 1].statement_end;
+        }
+    }
+}
+
 err_t ParseExpression(Parser * parser, binTree * tree) {
 
     ASSERT(parser);
@@ -152,6 +176,8 @@ err_t ParseExpression(Parser * parser, binTree * tree) {
     }
 
     IS_ERR_OK(AttachLeft(tree->ficPointer, root));
+
+    BindComments(parser);
 
     return ERR_OK;
 }
@@ -409,7 +435,7 @@ err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_
     if (!table)
         return ERR_CREATE_TABLE;
 
-    Function * function = CreateFunction(id, args, table, true);
+    Function * function = CreateFunction(id, args, table, false);
     if (!function)
         return ERR_FUNC_CREATE;
 

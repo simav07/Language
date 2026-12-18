@@ -111,17 +111,10 @@ size_t StringsParser(char * buffer, char diffElem, StringInfo * index) {
             continue;
         }
 
-        char * lineEnd = currPtr;
-
-        // Windows: remove '\r' from CRLF.
-        if (!isEnd && diffElem == '\n' && lineEnd > lineStart && *(lineEnd - 1) == '\r') {
-            lineEnd--;
-        }
-
         index[indexPtr].index = lineStart;
-        index[indexPtr].length = (size_t)(lineEnd - lineStart);
+        index[indexPtr].length = (size_t)(currPtr - lineStart);
 
-        *lineEnd = '\0';
+        *currPtr = '\0';
         indexPtr++;
 
         if (isEnd) {

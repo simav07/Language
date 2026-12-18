@@ -20,11 +20,12 @@
 #define PRINT_DEBUG(format, ...) (void)0
 #endif
 
-#define IS_ERR_OK(status)  do {                                        \
-                                if (status != ERR_OK) {                 \
-                                    PRINT_DEBUG("File: %s:%d\nERROR: %d\n", __FILE__, __LINE__, status); \
-                                    return status;                      \
-                                }                                       \
-                            } while (0)
+#define IS_ERR_OK(status) do {                                           \
+    const auto checked_status_ = (status);                               \
+    if (checked_status_ != ERR_OK) {                                     \
+        PRINT_DEBUG("File: %s:%d\nERROR: %d\n", __FILE__, __LINE__, checked_status_); \
+        return checked_status_;                                          \
+    }                                                                    \
+} while (0)
 
 #endif

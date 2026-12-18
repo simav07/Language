@@ -4,7 +4,11 @@
 #include "include/file_io.h"
 #include "include/ir.h"
 
-int main() {
+#include <getopt.h>
+
+static err_t ArgvParser(int argc, char * argv[], const char ** filename);
+
+int main(int argc, char * argv[]) {
 
     // const char * expression = "var x = 5;"
     //                           "var y = 9;"
@@ -13,6 +17,12 @@ int main() {
     FileStat source = {};
 
     const char * filename = "pro.txt";
+    err_t argv_stat = ArgvParser(argc, argv, &filename);
+    if (argv_stat != ERR_OK) {
+        fprintf(stderr, "Usage: %s [--source <file>]\n", argv[0]);
+        return argv_stat;
+    }
+
     IS_ERR_OK(ReadTxtFile(filename, "r", &source));
     
     const char * expression = (const char *)source.text_ptr;
@@ -31,7 +41,7 @@ int main() {
     Tokenizer tkn = {};
     IS_ERR_OK(TokenizerCtor(&tkn, &expression, &table));
 
-    RunTokenizer(&tkn);
+    IS_ERR_OK(RunTokenizer(&tkn));
 
     Parser parser = {};
     FunctionTable func_table = {};
@@ -40,8 +50,6 @@ int main() {
     IS_ERR_OK(ParserCtor(&tkn, &parser, &func_table, &var_table));
 
     IS_ERR_OK(ParseExpression(&parser, &tree));
-
-    PrintTreePrefix(stdout, tree.ficPointer->left, parser.name_table);
 
     FILE * stream = NULL;
 
@@ -57,6 +65,32 @@ int main() {
     ParserDtor(&parser);
     TokenizerDtor(&tkn);
     TreeDtor(&tree);
+}
+
+static err_t ArgvParser(int argc, char * argv[], const char ** filename) {
+
+    ASSERT(argv);
+    ASSERT(*argv);
+    ASSERT(filename);
+
+    struct option longOptions[] = {
+        {"source", required_argument, 0, 's'},
+        {0, 0, 0, 0}
+    };
+
+    int flag = 0;
+    int optIndex = 0;
+
+    while ((flag = getopt_long(argc, argv, "s:", longOptions, &optIndex)) != -1) {
+        switch (flag) {
+            case ('s'): *filename = optarg; break;
+            default: return ERR_INPUT;
+        }
+    }
+
+    if (optind != argc || !*filename || !**filename) return ERR_INPUT;
+
+    return ERR_OK;
 }
 
 // ssize_t 

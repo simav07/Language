@@ -265,7 +265,7 @@ static const char * ReadASTValue(const char * buffer, enum NODE_TYPES * type, tr
         return NULL;
 
     if (strcmp(nodeData, "OP") == 0) {
-        if (id >= OP_COUNT) return NULL;
+        if (id >= OP_COUNT && id != OP_GT && id != OP_LT) return NULL;
         *type = NODE_OP;
         value->opVal = (operValue_t)id;
     }

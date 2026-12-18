@@ -1,3 +1,4 @@
+#include "../include/array.h"
 #include "../include/variables.h"
 
 static const size_t DEFAULT_SIZE = 8;
@@ -36,13 +37,11 @@ err_t RegisterVariable(varTable_t * table, const char * name, varId_t * id) {
     if (FindVarId(name, table, id) == ERR_OK) return ERR_OK;
 
     if (table->size == table->capacity) {
-        if (table->capacity > SIZE_MAX / sizeof(Variable) / 2) return ERR_MEMORY;
-        size_t capacity = table->capacity * 2;
-        Variable * variables = (Variable *)realloc(table->variables, capacity * sizeof(Variable));
+        Variable * variables = (Variable *)Resize(table->variables, table->size, &table->capacity,
+                                                   sizeof(Variable), DEFAULT_SIZE);
         if (!variables) return ERR_MEMORY;
 
         table->variables = variables;
-        table->capacity = capacity;
     }
 
     char * nameCopy = strdup(name);

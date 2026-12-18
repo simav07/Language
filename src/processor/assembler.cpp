@@ -9,15 +9,17 @@ typedef int err_t;
 #include "../../include/processor/commands.h"
 #include "../../include/hashcommands.h"
 
+const int MAX_COMMAND_LEN = 256;
+
 struct LabelEntry {
-    size_t labelHash;
+    char name[MAX_COMMAND_LEN];
     ssize_t address;
 };
 
 struct Label {
     LabelEntry * label;
     size_t nMark;
-    size_t capacity;
+    bool resolving;
 };
 
 struct Assembler {
@@ -42,8 +44,6 @@ struct Argument {
     size_t argSize;
 };
 
-//! Max command length for commands
-const int MAX_COMMAND_LEN = 256;
 
 /**
  * Values near the command like PUSH 20, POP [1], PUSH [BX+30].
@@ -111,7 +111,6 @@ err_t WriteJumpMark(Label * label, const char * arg, int * newValue, uint8_t * c
 err_t GetLabel(Label * asmLabel, ArgValues * newValues);
 
 err_t SetLabel(Label * label, const char * arg1, const size_t currIndex);
-err_t ReadMarkIndex(const char * arg2, size_t * newLabelHash);
 
 //! Write commands to the file with byte code
 size_t DjbHash(const void * data, size_t size);
@@ -230,6 +229,7 @@ err_t Assemble(Assembler * assembler) {
     ASSERT(assembler);
     
     for (int j = 0; j < 2; j++) {
+    assembler->asmLabel.resolving = (j == 1);
 
     FILE * byteCodeFile  = fopen(assembler->writeTo, "wb");
     if (!byteCodeFile) return ERR_FILEOPEN;
@@ -333,7 +333,7 @@ err_t GetCodeArguments(Assembler * assembler, size_t * count, size_t i,
     // buffer overflow protect
     if (assembler->fAsmSource.index[i].length > MAX_COMMAND_LEN) return ERR_OVERFLOW;
 
-    newValues->nArgs = sscanf(assembler->fAsmSource.index[i].index, "%10s %10s",
+    newValues->nArgs = sscanf(assembler->fAsmSource.index[i].index, "%255s %255s",
                                                     newValues->arg1, newValues->arg2);
     
     //! Comments and empty strings
@@ -346,14 +346,14 @@ err_t GetCodeArguments(Assembler * assembler, size_t * count, size_t i,
 
     // Write a mark to the label
     if (newValues->arg1[0] == ':') {
+        *newCommandCode = SKIP_STEP;
+        if (assembler->asmLabel.resolving) return ERR_OK;
 
         err_t makeMarkStat = SetLabel(&(assembler->asmLabel), newValues->arg1, *count);
         if (makeMarkStat != ERR_OK) {
             printf("Make mark error\n");
             return ERR_ASM;
         }
-
-        *newCommandCode = SKIP_STEP;
 
         return ERR_OK;
     }
@@ -404,67 +404,42 @@ int GetRegCode(Argument * arg2) {
 
 }
 
-err_t SetLabel(Label * asmLabel, const char * arg1, const size_t currIndex) {
-
-    ASSERT(asmLabel);
-    ASSERT(arg1);
-
-    size_t newLabelHash = 0;
-    if (ReadMarkIndex(arg1, &newLabelHash) != ERR_OK) return ERR_SET_LABEL;
-
-    if (asmLabel->nMark >= LABEL_SIZE) return ERR_MARK;
-
-    asmLabel->label[asmLabel->nMark].labelHash = newLabelHash;
-    asmLabel->label[asmLabel->nMark].address   = currIndex;
-
-    if (asmLabel->nMark >= LABEL_SIZE) return ERR_MARK;
-
-    asmLabel->nMark++;
-
-    return ERR_OK;
-
+static const LabelEntry * FindLabel(const Label * labels, const char * name) {
+    for (size_t i = 0; i < labels->nMark; i++) {
+        if (strcmp(labels->label[i].name, name) == 0)
+            return &labels->label[i];
+    }
+    return NULL;
 }
 
-err_t ReadMarkIndex(const char * arg2, size_t * newLabelHash) {
+err_t SetLabel(Label * labels, const char * name, size_t address) {
+    if (name[0] != ':' || !name[1] || strlen(name) >= MAX_COMMAND_LEN)
+        return ERR_SET_LABEL;
+    if (labels->nMark >= LABEL_SIZE) return ERR_MARK;
+    if (FindLabel(labels, name)) {
+        fprintf(stderr, "Duplicate label %s\n", name);
+        return ERR_SET_LABEL;
+    }
 
-    ASSERT(newLabelHash);
-    ASSERT(arg2);
+    LabelEntry * entry = &labels->label[labels->nMark++];
+    strcpy(entry->name, name);
+    entry->address = address;
+    return ERR_OK;
+}
 
-    char newLabelVal[MAX_COMMAND_LEN] = "";
+err_t GetLabel(Label * labels, ArgValues * args) {
+    const char * name = args->arg2;
+    if (name[0] != ':' || !name[1]) return ERR_SET_LABEL;
 
-    int scanStat = sscanf(arg2, ":%30s", newLabelVal);
+    // Forward references are resolved only after collecting all labels.
+    if (!labels->resolving) return ERR_OK;
 
-    if (scanStat != 1) {
-        printf("ERROR OF MARK NUMBER READING\n");
+    const LabelEntry * entry = FindLabel(labels, name);
+    if (!entry) {
+        fprintf(stderr, "Undefined label %s\n", name);
         return ERR_MARK;
     }
-
-    // if (label->nMark >= LABEL_SIZE) return ERR_MARK;
-
-    *newLabelHash = DjbHash(newLabelVal, strlen(newLabelVal));
-
-    return ERR_OK;
-}
-
-err_t GetLabel(Label * asmLabel, ArgValues * newValues) {
-
-    ASSERT(asmLabel);
-    ASSERT(newValues);
-
-    size_t newLabelHash = 0;
-    ssize_t newIndex = -1;
-    if (ReadMarkIndex(newValues->arg2, &newLabelHash) != ERR_OK) return ERR_SET_LABEL;
-
-    for (size_t i = 0; i < asmLabel->nMark; i++) {
-
-        if (asmLabel->label[i].labelHash == newLabelHash) {
-            newIndex = asmLabel->label[i].address;
-        }
-
-    }
-    
-    newValues->value1 = newIndex;
-    
+    args->value1 = entry->address;
     return ERR_OK;
 }
 
@@ -796,26 +771,9 @@ err_t MemRegConstCode(uint8_t defaultMask, uint8_t * commandCode,
 }
 
 err_t CallCommand(Label * asmLabel, ArgValues * newValues, uint8_t * commandCode) {
-
-    size_t currHash = 0;
-
-    err_t readStat = ReadMarkIndex(newValues->arg2, &currHash);
-    if (readStat != ERR_OK) return ERR_COMMAND;
-
-    err_t labelStat = GetLabel(asmLabel, newValues);
-
-    if (labelStat == ERR_SKIP_ARG) {
-        newValues->value1 = 0;
-    }
-
-    else if (labelStat != ERR_OK) {
-        return ERR_MARK;
-    }
-
     *commandCode = CALL_C | 0x20;
     newValues->usedArgs = 1;
-    
-    return ERR_OK;
+    return GetLabel(asmLabel, newValues);
 }
 
 void BeginListing(Assembler * assembler) {

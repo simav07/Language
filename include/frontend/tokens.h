@@ -20,6 +20,15 @@ enum LexerState {
 struct Token {
     treeNode_t * node;
     size_t position;
+    const treeNode_t * statement;
+    const treeNode_t * statement_end;
+};
+
+struct Comment {
+    char * text;
+    size_t position;
+    size_t next_token;
+    const treeNode_t * node;
 };
 
 struct Tokenizer {
@@ -35,6 +44,10 @@ struct Tokenizer {
     Token * tokens;
     size_t token_size;
     size_t token_capacity;
+
+    Comment * comments;
+    size_t comment_size;
+    size_t comment_capacity;
 };
 
 // ----------------------------------------------------------------------------
@@ -54,6 +67,7 @@ const Keyword KEYWORDS[] = {
     {"else",   KW_ELSE},
     {"func",   KW_FUNC},
     {"return", KW_RETURN},
+    {"print",  KW_PRINT},
 };
 
 const size_t KEYWORDS_SIZE = sizeof(KEYWORDS) / sizeof(Keyword);
@@ -104,6 +118,8 @@ const Operator OPERATORS[] = {
     {"arccos", OP_ARCCOS}, 
     {"arctg",  OP_ARCTG},
     {"exp",    OP_EXP},
+    {">",      OP_GT},
+    {"<",      OP_LT},
 };
 
 const size_t OPERATORS_SIZE = sizeof(OPERATORS) / sizeof(Operator);
