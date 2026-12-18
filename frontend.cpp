@@ -10,13 +10,9 @@ static err_t ArgvParser(int argc, char * argv[], const char ** filename);
 
 int main(int argc, char * argv[]) {
 
-    // const char * expression = "var x = 5;"
-    //                           "var y = 9;"
-    //                           "var z = x y;$";
-// 
     FileStat source = {};
 
-    const char * filename = "pro.txt";
+    const char * filename = "draw.wand";
     err_t argv_stat = ArgvParser(argc, argv, &filename);
     if (argv_stat != ERR_OK) {
         fprintf(stderr, "Usage: %s [--source <file>]\n", argv[0]);

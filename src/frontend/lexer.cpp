@@ -23,6 +23,12 @@ static void SetLexerError(Tokenizer * tkn) {
 
 #define SS(tkn) SkipSpaces(tkn)
 
+#define ADVANCE(tkn, offset) do {       \
+    const size_t step_ = (offset);      \
+    *(tkn)->buffer += step_;            \
+    (tkn)->cursor  += step_;            \
+} while (0)
+
 const size_t MAX_EXPR_LENGTH = 128;
 
 static Token * CreateToken(treeNode_t * node, const size_t pos);
@@ -33,22 +39,22 @@ void SkipSpaces(Tokenizer * tkn);
 static void WaitAll(Tokenizer * tkn);
 static void ReadNumber(Tokenizer * tkn);
 static void ReadIdentifier(Tokenizer * tkn);
-static void ReadOperator(Tokenizer * tkn);
-static void ReadSeparator(Tokenizer * tkn);
+static void ReadOperator(Tokenizer * tkn, const Operator * oper);
+static void ReadSeparator(Tokenizer * tkn, const Separator * separator);
 static void ReadComment(Tokenizer * tkn);
 static void GetKeyword(Tokenizer * tkn, KeyTypes key_type);
 static void GetIdentifier(Tokenizer * tkn, const char * name);
 
-
 static err_t PushToken(Tokenizer * tkn, const Token * token);
 
 KeyTypes FindKeyword(const char * word);
-SeparatorTypes FindSeparator(const char symbol);
+static const Separator * FindSeparator(const char * word);
 
 err_t FindOperationId(operValue_t * id, const Tokenizer * tkn);
 
-static bool IsSeparator(const char symbol);
-static bool IsOperator(const char * word);
+static const Operator * FindOperator(const char * word);
+static const Operator * FindOperatorBySymbol(char symbol);
+static const Separator * FindSeparatorBySymbol(char symbol);
 
 err_t RunTokenizer(Tokenizer * tkn) {
 
@@ -66,14 +72,6 @@ err_t RunTokenizer(Tokenizer * tkn) {
 
             case (READ_IDENTIFIER):
                 ReadIdentifier(tkn);
-                break;
-
-            case (READ_OPERATOR):
-                ReadOperator(tkn);
-                break;
-
-            case (READ_SEPARATOR):
-                ReadSeparator(tkn);
                 break;
 
             case (READ_NUMBER):
@@ -101,6 +99,7 @@ static void WaitAll(Tokenizer * tkn) {
 
     SS(tkn);
 
+    tkn->tokens[tkn->token_size].position = tkn->cursor;
     const char * curr_lexeme = *tkn->buffer;
 
     if (*curr_lexeme == '#') {
@@ -113,30 +112,23 @@ static void WaitAll(Tokenizer * tkn) {
         return;
     }
 
-    if (IsOperator(curr_lexeme)) {
-        tkn->state = READ_OPERATOR;
-        return;
-    }
-
-    if (IsSeparator(*curr_lexeme)) {
-        tkn->state = READ_SEPARATOR;
-        return;
-    }
-
     if (isalpha((unsigned char)*curr_lexeme)) {
         tkn->state = READ_IDENTIFIER;
         return;
     }
 
-    if (*curr_lexeme == FIN_SYM) {
+    const Operator * oper = FindOperatorBySymbol(*curr_lexeme);
+    if (oper) return ReadOperator(tkn, oper);
+
+    const Separator * separator = FindSeparatorBySymbol(*curr_lexeme);
+    if (separator) return ReadSeparator(tkn, separator);
+
+    if (*curr_lexeme == FIN_SYM || *curr_lexeme == '\0') {
         tkn->state = STATE_END;
         return;
     }
 
-    if (!*curr_lexeme)
-        fprintf(stderr, "Expected '%c' before end of file\n", FIN_SYM);
-    else
-        fprintf(stderr, "Unexpected character '%c'\n", *curr_lexeme);
+    fprintf(stderr, "Unexpected character '%c'\n", *curr_lexeme);
     tkn->state = STATE_ERROR;
 }
 
@@ -148,7 +140,8 @@ static void ReadComment(Tokenizer * tkn) {
     size_t length = strcspn(begin, "\n");
 
     if (tkn->comment_size == tkn->comment_capacity) {
-        Comment * comments = (Comment *)Resize(tkn->comments, tkn->comment_size, &tkn->comment_capacity,
+        Comment * comments = (Comment *)ArrayResize( tkn->comments, tkn->comment_size,
+                                                &tkn->comment_capacity,
                                                 sizeof(Comment), MIN_TABLE_CAPACITY);
         if (!comments) return SetLexerError(tkn);
 
@@ -161,8 +154,7 @@ static void ReadComment(Tokenizer * tkn) {
     memcpy(text, begin, length);
     tkn->comments[tkn->comment_size++] = {text, tkn->cursor, tkn->token_size, NULL};
 
-    *tkn->buffer += length + 1;
-    tkn->cursor  += length + 1;
+    ADVANCE(tkn, length + 1);
 }
 
 static void ReadIdentifier(Tokenizer * tkn) {
@@ -176,19 +168,23 @@ static void ReadIdentifier(Tokenizer * tkn) {
     if (count != 1)
         return SetLexerError(tkn);
 
-    *tkn->buffer += offset;
-    tkn->cursor  += offset;
-
-    treeNode_t * new_node = NULL;
-
+    const Operator * oper = NULL;
+    const Separator * separator = NULL;
     KeyTypes key_type = FindKeyword(name);
-
     if (key_type != KW_UNKNOWN) {
+        ADVANCE(tkn, offset);
         GetKeyword(tkn, key_type);
-        return;
+    }
+    else if ((oper = FindOperator(name)) != NULL)
+        ReadOperator(tkn, oper);
+    else if ((separator = FindSeparator(name)) != NULL)
+        ReadSeparator(tkn, separator);
+    else {
+        ADVANCE(tkn, offset);
+        GetIdentifier(tkn, name);
     }
 
-    GetIdentifier(tkn, name);
+    free(name);
 }
 
 static void GetIdentifier(Tokenizer * tkn, const char * name) {
@@ -214,28 +210,13 @@ static void GetIdentifier(Tokenizer * tkn, const char * name) {
         tkn->state = WAIT_ALL;
 }
 
-static void ReadOperator(Tokenizer * tkn) {
+static void ReadOperator(Tokenizer * tkn, const Operator * oper) {
 
     TKN_ASSERT(tkn);
+    ASSERT(oper);
 
-    const char * word = *tkn->buffer;
-
-    operValue_t opId = OP_NONE;
-
-    for (size_t i = 0; i < OPERATORS_SIZE; i++) {
-        
-        size_t offset = strlen(OPERATORS[i].name);
-
-        if (strncmp(word, OPERATORS[i].name, offset) == 0) {
-            opId = OPERATORS[i].operation;
-
-            (*tkn->buffer) += offset;   
-            tkn->cursor    += offset;
-            break;
-        }
-    }
-
-    treeNode_t * new_node = CreateNode(NODE_OP, MakeOperValue(opId));
+    ADVANCE(tkn, strlen(oper->name));
+    treeNode_t * new_node = CreateNode(NODE_OP, MakeOperValue(oper->operation));
     if (!new_node) {
         tkn->state = STATE_ERROR;
         return;
@@ -246,13 +227,12 @@ static void ReadOperator(Tokenizer * tkn) {
         tkn->state = STATE_ERROR;
 }
 
-static void ReadSeparator(Tokenizer * tkn) {
+static void ReadSeparator(Tokenizer * tkn, const Separator * separator) {
 
     TKN_ASSERT(tkn);
+    ASSERT(separator);
 
-    SeparatorTypes type = FindSeparator(**tkn->buffer);
-
-    treeNode_t * new_node = CreateNode(NODE_SEPARATOR, MakeSepValue(type));
+    treeNode_t * new_node = CreateNode(NODE_SEPARATOR, MakeSepValue(separator->type));
     if (!new_node) {
         tkn->state = STATE_ERROR;
         return;
@@ -265,9 +245,7 @@ static void ReadSeparator(Tokenizer * tkn) {
         return;
     }
     
-    // SkipNSymbolsInBuf(1)
-    ++(*tkn->buffer);
-    ++tkn->cursor;
+    ADVANCE(tkn, strlen(separator->name));
 }
 
 static void ReadNumber(Tokenizer * tkn) {
@@ -287,8 +265,7 @@ static void ReadNumber(Tokenizer * tkn) {
         return;
     }
 
-    (*tkn->buffer) += offset;
-    tkn->cursor += offset;
+    ADVANCE(tkn, offset);
 
     treeNode_t * new_node = CreateNode(NODE_CONST, MakeConstValue(value));
     if (!new_node) {
@@ -339,31 +316,46 @@ KeyTypes FindKeyword(const char * word) {
     return KW_UNKNOWN;
 }
 
-SeparatorTypes FindSeparator(const char symbol) {
+static const Operator * FindOperatorBySymbol(char symbol) {
 
-    for (size_t i = 0; i < SEPARATORS_SIZE; i++) {
-        if (SEPARATORS[i].symbol == symbol)
-            return SEPARATORS[i].type;
+    for (size_t i = 0; i < OPERATORS_SIZE; i++) {
+        if (OPERATORS[i].name[0] == symbol && OPERATORS[i].name[1] == '\0')
+            return &OPERATORS[i];
     }
 
-    return SEP_UNKNOWN;
+    return NULL;
 }
 
-static bool IsSeparator(const char symbol) {
+static const Separator * FindSeparatorBySymbol(char symbol) {
 
-    return FindSeparator(symbol) != SEP_UNKNOWN;
+    for (size_t i = 0; i < SEPARATORS_SIZE; i++) {
+        if (SEPARATORS[i].name[0] == symbol && SEPARATORS[i].name[1] == '\0')
+            return &SEPARATORS[i];
+    }
+
+    return NULL;
 }
 
-static bool IsOperator(const char * word) {
+static const Separator * FindSeparator(const char * word) {
+
+    for (size_t i = 0; i < SEPARATORS_SIZE; i++) {
+        if (strcmp(word, SEPARATORS[i].name) == 0)
+            return &SEPARATORS[i];
+    }
+
+    return NULL;
+}
+
+static const Operator * FindOperator(const char * word) {
 
     ASSERT(word);
 
     for (size_t i = 0; i < OPERATORS_SIZE; i++) {
-        if (strncmp(word, OPERATORS[i].name, strlen(OPERATORS[i].name)) == 0)
-            return true;
+        if (strcmp(word, OPERATORS[i].name) == 0)
+            return &OPERATORS[i];
     }
 
-    return false;
+    return NULL;
 }
 
 err_t RegisterName(NameTable * table, const char * name, nameId_t * id) {
@@ -373,7 +365,7 @@ err_t RegisterName(NameTable * table, const char * name, nameId_t * id) {
     if (FindIdentifierName(table, name, id)) return ERR_OK;
 
     if (table->size == table->capacity) {
-        Name * new_table = (Name *)Resize(table->names, table->size, &table->capacity,
+        Name * new_table = (Name *)ArrayResize(table->names, table->size, &table->capacity,
                                           sizeof(Name), MIN_TABLE_CAPACITY);
         if (!new_table) return ERR_MEMORY;
 
@@ -448,7 +440,7 @@ err_t SetToken(Tokenizer * tkn, treeNode_t * node) {
     ASSERT(tkn);
     ASSERT(node);
 
-    Token * new_token = CreateToken(node, tkn->cursor);
+    Token * new_token = CreateToken(node, tkn->tokens[tkn->token_size].position);
     if (!new_token) return ERR_CREATE_TOKEN;
 
     return PushToken(tkn, new_token);
@@ -461,7 +453,7 @@ static err_t PushToken(Tokenizer * tkn, const Token * token) {
 
     if (tkn->token_size >= tkn->token_capacity - 1) {
 
-        Token * new_tokens = (Token *)Resize(tkn->tokens, tkn->token_size, &tkn->token_capacity,
+        Token * new_tokens = (Token *)ArrayResize(tkn->tokens, tkn->token_size, &tkn->token_capacity,
                                              sizeof(Token), MIN_TOKENS_QUANTITY);
         if (!new_tokens)
             return ERR_PUSH_TOKEN;
@@ -483,7 +475,6 @@ void SkipSpaces(Tokenizer * tkn) {
     ASSERT(*tkn->buffer);
 
     while (isspace((unsigned char)**tkn->buffer)) {
-        ++(*tkn->buffer);
-        ++tkn->cursor;
+        ADVANCE(tkn, 1);
     }
 }

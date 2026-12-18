@@ -2,70 +2,6 @@
 
 #include "../../include/frontend/frontend.h"
 
-// TODO: добавить указание строки с ошибкой и фиксить вывод ошибки
-/*
-
-G ::= GLOBAL_STATEMENT+ '$'
-
-GLOBAL_STATEMENT ::= VAR ';'
-                  |  FUNC_DECLARATION ';'
-                  |  FUNC_DEFINITION
-
-STATEMENT        ::= VAR ';'
-                  |  IF
-                  |  WHILE
-                  |  A ';'
-                  |  CALL
-                  |  RET
-
-VAR    ::= 'var' V '=' E
-A      ::=  V '=' E
-
-IF     ::= 'if' '(' E ')' BLOCK ['else' BLOCK]
-WHILE  ::= 'while' '(' E ')' BLOCK
-BLOCK  ::= '{' STATEMENT* '}'
-
-FUNC   ::= 'func' V '(' PARAMS ')' (';' | BLOCK)
-PARAMS ::= [V {',' V}*]
-CALL   ::= V '(' ARGS ')'
-ARGS   ::= [E {',' E}*]
-RET    ::= 'return' E
-
-E      ::= T {('+' | '-') T}*
-T      ::= D {('*' | '/') D}*
-D      ::= P ['^' D]
-
-P      ::= '(' E ')'
-         | MATH '(' E ')'
-         | CALL
-         | V
-         | N
-
-MATH   ::= 'sin' | 'cos' | 'tg' | 'ctg'
-         | 'exp' | 'ln'
-         | 'arcsin' | 'arccos' | 'arctg'
-
-V      ::= [A-Za-z_][A-Za-z_0-9]*
-N      ::= '-'?[0-9]+
-
-ARITHMETICS
-
-GetE()
-  │
-GetT()
-  │
-GetD()
-  │
-GetP()
-  │
-  | ── GetE()
-  | ── GetMath()
-  | ── GetCall()
-  | ── GetV()
-  | ── GetN()
-
-*/
-
 #include <ctype.h>
 #include "../../include/operations.h"
 #include "../../include/colors.h"
@@ -147,7 +83,8 @@ static void BindComments(Parser * parser) {
         Comment * comment = &parser->comments[i];
 
         const char * line = parser->source + comment->position;
-        while (line > parser->source && line[-1] != '\n' && isspace((unsigned char)line[-1]))
+        while (line > parser->source && line[-1] != '\n' && 
+                            isspace((unsigned char)line[-1]))
             line--;
 
         size_t next = comment->next_token;
@@ -170,10 +107,7 @@ err_t ParseExpression(Parser * parser, binTree * tree) {
            !tree->ficPointer->right);
 
     treeNode_t * root = GetG(parser);
-    if (!root) {
-        PrintSyntaxError(parser);
-        return ERR_GET_G;
-    }
+    if (!root) return ERR_GET_G;
 
     IS_ERR_OK(AttachLeft(tree->ficPointer, root));
 
@@ -192,19 +126,36 @@ void ParserDtor(Parser * parser) {
     free(parser->func_table->functions);
 }
 
-void PrintSyntaxError(const Parser * parser) {
+void PrintSyntaxError(const Parser * parser, const char * expected) {
 
     ASSERT(parser);
+    ASSERT(parser->source);
+    ASSERT(expected);
 
-    fprintf(stderr, BOLD_RED);
-    fprintf(stderr, "Syntax error: \n");
-    fprintf(stderr, "%s\n", parser->source);
+    const char * source = parser->source;
+    size_t position = parser->tokens[parser->cursor].position;
+    size_t begin = 0;
+    size_t line = 1;
 
-    for (size_t i = 0; i < parser->tokens[parser->cursor].position; i++)
-        fprintf(stderr, "~");
+    for (size_t i = 0; i < position; i++) {
+        if (source[i] == '\n') {
+            begin = i + 1;
+            line++;
+        }
+    }
 
-    fprintf(stderr, "^~~~~~~~~~~~\n");
-    fprintf(stderr, RESET);
+    size_t length = 0;
+    while (source[begin + length] && source[begin + length] != '\n')
+        length++;
+
+    fprintf(stderr, BOLD_RED "SpellError: expected %s at %zu:%zu" RESET "\n",
+            expected, line, position - begin + 1);
+    fprintf(stderr, "%5zu | %.*s\n", line, (int)length, source + begin);
+    fprintf(stderr, "      | ");
+    for (size_t i = begin; i < position; i++)
+        fputc(source[i] == '\t' ? '\t' : ' ', stderr);
+
+    fprintf(stderr, BOLD_RED "^" RESET "\n");
 }
 
 // -----------------------------------------------------------------------
@@ -374,8 +325,11 @@ err_t RegisterVariable(Parser * parser, const treeNode_t * node) {
     new_var.name_index = id;
     new_var.memory_offset = table->size;
 
-    if (IsVarIdExists(id, table))
+    if (IsVarIdExists(id, table)) {
+        fprintf(stderr, BOLD_RED "Variable '%s' already declared" RESET "\n",
+                parser->name_table->names[id].name);
         return ERR_REDECLARATION;
+    }
 
     IS_ERR_OK(AddVariable(&new_var, table));
 
@@ -426,8 +380,11 @@ err_t RegisterFunction(Parser * parser, const treeNode_t * name, const treeNode_
 
     nameId_t id = name->value.nameId;
 
-    if (IsFuncExists(id, parser->func_table))
+    if (IsFuncExists(id, parser->func_table)) {
+        fprintf(stderr, BOLD_RED "Function '%s' already declared" RESET "\n",
+                parser->name_table->names[id].name);
         return ERR_REDECLARATION;
+    }
 
     size_t args = CountArgs(params);
 

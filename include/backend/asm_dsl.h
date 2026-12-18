@@ -22,8 +22,10 @@
 #define ASM_SUB() ASM("SUB")
 #define ASM_MUL() ASM("MUL")
 #define ASM_DIV() ASM("DIV")
+#define ASM_SQRT() ASM("SQRT")
 #define ASM_RET() ASM("RET")
 #define ASM_HLT() ASM("HLT")
+#define ASM_IN()  ASM("IN")
 #define ASM_OUT() ASM("OUT")
 
 #define ASM_MOVE_BX(offset, operation) do { \

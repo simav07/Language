@@ -58,6 +58,7 @@ enum NODE_OPER {
 
     OP_GT,
     OP_LT,
+    OP_SQRT,
 };
 
 enum NODE_LEXEME {
@@ -93,6 +94,7 @@ enum KeyTypes {
     KW_RETURN,
     KW_FUNC,
     KW_PRINT,
+    KW_INPUT,
 
     KW_UNKNOWN,
 };

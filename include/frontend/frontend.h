@@ -7,6 +7,77 @@
 #include "parser.h"
 #include "tokens.h"
 
+/*
+
+===============================================================================
+                                ГРАММАТИКА
+===============================================================================
+
+G ::= GLOBAL_STATEMENT+ ['$']
+
+GLOBAL_STATEMENT ::= VAR '!'
+                  |  FUNC_DECLARATION '!'
+                  |  FUNC_DEFINITION
+
+STATEMENT        ::= VAR '!'
+                  |  IF
+                  |  WHILE
+                  |  A '!'
+                  |  CALL '!'
+                  |  RET '!'
+                  |  INPUT '!'
+                  |  'sonorus' '(' E ')' '!'
+
+VAR    ::= 'accio' V 'imperio' E
+A      ::=  V 'imperio' E
+
+IF     ::= 'revelio' '(' E ')' BLOCK ['confundo' BLOCK]
+WHILE  ::= 'timeturner' '(' E ')' BLOCK
+BLOCK  ::= 'alohomora' STATEMENT* 'colloportus'
+
+FUNC   ::= 'spell' V '(' PARAMS ')' ('!' | BLOCK)
+PARAMS ::= [V {',' V}*]
+CALL   ::= V '(' ARGS ')'
+ARGS   ::= [E {',' E}*]
+RET    ::= 'portus' E
+INPUT  ::= 'Imputus' '(' ')'
+
+E      ::= SUM {('>' | '<') SUM}*
+SUM    ::= T {('+' | '-') T}*
+T      ::= D {('*' | '/') D}*
+D      ::= '-' D | P ['^' D]
+
+P      ::= '(' E ')'
+         | MATH '(' E ')'
+         | INPUT
+         | CALL
+         | V
+         | N
+
+V      ::= [A-Za-z][A-Za-z_0-9]*
+N      ::= '-'?[0-9]+
+
+ARITHMETICS
+
+GetE()
+  │
+GetSum()
+  │
+GetT()
+  │
+GetD()
+  │
+GetP()
+  │
+  | ── GetE()
+  | ── GetF()
+  | ── GetInput()
+  | ── GetCall()
+  | ── GetV()
+  | ── GetN()
+
+*/
+
 #define CHECK_ERR_OK(status, return_value) \
             if (status != ERR_OK) \
                 return (return_value)
@@ -99,7 +170,7 @@ err_t ParserCtor(Tokenizer * tokenizer, Parser * parser,
                  FunctionTable * func_table, VariableTable * var_table);
 void  ParserDtor(Parser * parser);
 
-void PrintSyntaxError(const Parser * parser);
+void PrintSyntaxError(const Parser * parser, const char * expected);
 
 // FUNCTIONS
 err_t ParseExpression(Parser * parser, binTree * tree);

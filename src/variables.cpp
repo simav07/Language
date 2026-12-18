@@ -37,7 +37,7 @@ err_t RegisterVariable(varTable_t * table, const char * name, varId_t * id) {
     if (FindVarId(name, table, id) == ERR_OK) return ERR_OK;
 
     if (table->size == table->capacity) {
-        Variable * variables = (Variable *)Resize(table->variables, table->size, &table->capacity,
+        Variable * variables = (Variable *)ArrayResize(table->variables, table->size, &table->capacity,
                                                    sizeof(Variable), DEFAULT_SIZE);
         if (!variables) return ERR_MEMORY;
 

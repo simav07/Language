@@ -83,9 +83,13 @@ static err_t EmitExpr(const Codegen * codegen, const treeNode_t * node) {
 
     if (node->type == NODE_IDENTIFIER)
         return EmitVariable(codegen, node->value.nameId, true);
+    if (node->type == NODE_KEYWORD && node->value.keyVal == KW_INPUT) {
+        ASM_IN();
+        return ERR_OK;
+    }
+
     if (node->type == NODE_CALL) {
-        err_t stat = EmitCall(codegen, node);
-        IS_ERR_OK(stat);
+        IS_ERR_OK(EmitCall(codegen, node));
         ASM_PUSH_REG(AX);
         return ERR_OK;
     }
@@ -93,6 +97,12 @@ static err_t EmitExpr(const Codegen * codegen, const treeNode_t * node) {
     if (node->type != NODE_OP) return ERR_COMMAND;
 
     operValue_t operation = node->value.opVal;
+    if (operation == OP_SQRT) {
+        IS_ERR_OK(EmitExpr(codegen, node->left));
+        ASM_SQRT();
+        return ERR_OK;
+    }
+
     if ((operation < OP_ADD || operation > OP_DIV) &&
         operation != OP_GT && operation != OP_LT) return ERR_GET_OP;
 
@@ -190,6 +200,12 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
     if (node->type == NODE_CALL)
         return EmitCall(codegen, node);
 
+    if (node->type == NODE_KEYWORD && node->value.keyVal == KW_INPUT) {
+        IS_ERR_OK(EmitExpr(codegen, node));
+        ASM_POP_REG(AX);
+        return ERR_OK;
+    }
+
     if (node->type == NODE_KEYWORD &&
         (node->value.keyVal == KW_RETURN || node->value.keyVal == KW_PRINT)) {
         err_t stat = EmitExpr(codegen, node->left);
@@ -214,6 +230,9 @@ static err_t EmitStatement(const Codegen * codegen, const treeNode_t * node) {
 }
 
 static err_t EmitFunction(const Codegen * codegen, const treeNode_t * node) {
+
+    // copypaste shift'a bx
+    // stack might be buildig here
 
     nameId_t id = node->value.nameId;
     const Function * func = FindAsmFunction(codegen->funcs, id);
@@ -264,8 +283,9 @@ static err_t EmitCall(const Codegen * codegen, const treeNode_t * node) {
         return ERR_CALL;
     if (node->left && node->left->type != NODE_SEPARATOR)
         return ERR_PARAMS;
-            
+
     nameId_t id = node->value.nameId;
+    if ((size_t)id >= codegen->names->size) return ERR_CALL;
     const Function * function = FindAsmFunction(codegen->funcs, id);
     if (!function)
         return ERR_CALL;
@@ -360,7 +380,7 @@ err_t EmitProgram(const Codegen * codegen, const binTree * tree) {
         if (node->type == NODE_FUNCTION) {
             nameId_t id = node->value.nameId;
             if (node->right && id >= 0 && (size_t)id < names->size &&
-                strcmp(names->names[id].name, "main") == 0)
+                strcmp(names->names[id].name, "Hogwarts") == 0)
                 entry = FindAsmFunction(codegen->funcs, id);
         }
         else {

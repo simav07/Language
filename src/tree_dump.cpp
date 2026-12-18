@@ -45,7 +45,7 @@ static err_t AddDumpNode(nodeArray_t * nodes, const treeNode_t * node) {
 
     if (nodes->size == nodes->capacity) {
 
-        const treeNode_t ** data = (const treeNode_t **)Resize(nodes->data, nodes->size, &nodes->capacity,
+        const treeNode_t ** data = (const treeNode_t **)ArrayResize(nodes->data, nodes->size, &nodes->capacity,
                                                               sizeof(*nodes->data), MIN_DUMP_CAPACITY);
         if (data == NULL) return ERR_MEMORY;
 

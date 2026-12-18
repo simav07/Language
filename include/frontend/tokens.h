@@ -10,8 +10,6 @@ enum LexerState {
 
     READ_NUMBER,
     READ_IDENTIFIER,
-    READ_OPERATOR,
-    READ_SEPARATOR,
 
     STATE_END,
     STATE_ERROR,
@@ -32,7 +30,7 @@ struct Comment {
 };
 
 struct Tokenizer {
-    // struct buffer
+
     const char ** buffer;
     size_t cursor;
     size_t max_size;
@@ -60,14 +58,15 @@ struct Keyword {
 };
 
 const Keyword KEYWORDS[] = {
-    {"if",     KW_IF},
-    {"while",  KW_WHILE},
-    {"for",    KW_FOR},
-    {"var",    KW_VAR},
-    {"else",   KW_ELSE},
-    {"func",   KW_FUNC},
-    {"return", KW_RETURN},
-    {"print",  KW_PRINT},
+    {"revelio",    KW_IF},
+    {"timeturner", KW_WHILE},
+    {"priori",     KW_FOR},
+    {"accio",      KW_VAR},
+    {"confundo",   KW_ELSE},
+    {"spell",      KW_FUNC},
+    {"portus",     KW_RETURN},
+    {"sonorus",    KW_PRINT},
+    {"Imputus",    KW_INPUT},
 };
 
 const size_t KEYWORDS_SIZE = sizeof(KEYWORDS) / sizeof(Keyword);
@@ -77,17 +76,18 @@ const size_t KEYWORDS_SIZE = sizeof(KEYWORDS) / sizeof(Keyword);
 // ----------------------------------------------------------------------------
 
 struct Separator {
+    const char * name;
     const char symbol;
     SeparatorTypes type;
 };
 
 const Separator SEPARATORS[] = {
-    {'(', SEP_LPAREN},
-    {')', SEP_RPAREN},
-    {';', SEP_SEMICOLON},
-    {'{', SEP_LBRACE},
-    {'}', SEP_RBRACE},
-    {',', SEP_COMMA},
+    {"(",           '(', SEP_LPAREN},
+    {")",           ')', SEP_RPAREN},
+    {"!",           ';', SEP_SEMICOLON},
+    {"alohomora",   '{', SEP_LBRACE},
+    {"colloportus", '}', SEP_RBRACE},
+    {",",           ',', SEP_COMMA},
 };
 
 const size_t SEPARATORS_SIZE = sizeof(SEPARATORS) / sizeof(Separator);
@@ -102,22 +102,14 @@ struct Operator {
 };
 
 const Operator OPERATORS[] = {
-    {"=",      OP_ASSIGN},
+    {"imperio", OP_ASSIGN},
+    {"Radix",   OP_SQRT},
     {"ln",     OP_LN},
     {"+",      OP_ADD},
     {"-",      OP_SUB},
     {"*",      OP_MUL},  
     {"/",      OP_DIV},
     {"^",      OP_DEG},
-    // TODO:its not operator
-    {"sin",    OP_SIN},
-    {"cos",    OP_COS},
-    {"tg",     OP_TG},
-    {"ctg",    OP_CTG},
-    {"arcsin", OP_ARCSIN},
-    {"arccos", OP_ARCCOS}, 
-    {"arctg",  OP_ARCTG},
-    {"exp",    OP_EXP},
     {">",      OP_GT},
     {"<",      OP_LT},
 };
