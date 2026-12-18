@@ -19,28 +19,6 @@ const char * IR_NODE_KEYWORD = "KEYWORD";
 const char * IR_NODE_CONST   = "CONST";
 const char * IR_NODE_OP      = "OP";
 
-/*
-
-AST: (#AST)
-
-node:  ("IDENT:<nameId_t>"##)
-    |  ("OP:<opVal_t>"##)
-    |  ("KEYWORD:<keyVal_t>"##)
-    |  ("CALL:<nameId_t>"##)
-    |  ("FUNC:<nameId_t>"##)
-    |  ("CONST"<double>##)
-
-NameTable: (#NAMES)
-<nameId_t>:<name (const char *)>;
-
-Variables format: (#VARS)
-<nameId_t>:<global | local>:<'-1' | funcId_t>;  
-
-Functions format: (#FUNCTIONS)
-<nameId_t>:<args>:<locals_count>;
-
-*/
-
 err_t PreapareIR(FILE ** stream, const char * ir_name) {
 
     ASSERT(stream);
@@ -363,7 +341,7 @@ static err_t ReadIRTables(char * buffer, const treeNode_t * root, NameTable * na
     return stat;
 }
 
-static void ClearIRTables(NameTable * names, VariableTable * globals, FunctionTable * funcs) {
+void ClearIRTables(NameTable * names, VariableTable * globals, FunctionTable * funcs) {
 
     for (size_t i = 0; i < names->size; i++) free(names->names[i].name);
     free(names->names);

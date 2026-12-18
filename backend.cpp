@@ -1,10 +1,10 @@
 #include "include/frontend/frontend.h"
-#include "include/ir.h"
+#include "include/backend/backend.h"
 
-err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
-                  const VariableTable * globals, const FunctionTable * funcs, const IRComments * comments);
+int main(int argc, char * argv[]) {
 
-int main() {
+    if (argc > 2) return ERR_INPUT;
+    const char * filename = (argc == 2) ? argv[1] : "IR/test_ir.txt";
 
     binTree tree = {};
     NameTable names = {};
@@ -12,31 +12,27 @@ int main() {
     FunctionTable funcs = {};
     IRComments comments = {};
 
-    err_t readStat = ReadProgramIR("IR/test_ir.txt", &tree, &names, &globals, &funcs, &comments);
+    err_t readStat = ReadProgramIR(filename, &tree, &names, &globals, &funcs, &comments);
     IS_ERR_OK(readStat);
 
     err_t emitStat = ERR_FILEOPEN;
     FILE * asm_file = fopen("IR/test_ir.asm", "w");
     if (asm_file) {
-        emitStat = EmitProgram(asm_file, &tree, &names, &globals, &funcs, &comments);
+        Codegen codegen = {};
+        size_t next_label = 0;
+        emitStat = CodegenCtor(&codegen, asm_file, &names, &globals, &funcs, &comments, &next_label);
+        if (emitStat == ERR_OK) {
+            emitStat = EmitProgram(&codegen, &tree);
+            CodegenDtor(&codegen);
+        }
+
         if (fclose(asm_file) != 0 && emitStat == ERR_OK)
             emitStat = ERR_FILEWRITE;
     }
 
     FreeIRComments(&comments);
     TreeDtor(&tree);
-    for (size_t i = 0; i < names.size; i++)
-        free(names.names[i].name);
-
-    free(names.names);
-    free(globals.variables);
-
-    for (size_t i = 0; i < funcs.size; i++) {
-        VariableTable * locals = funcs.functions[i].local_table;
-        free(locals->variables);
-        free(locals);
-    }
-    free(funcs.functions);
+    ClearIRTables(&names, &globals, &funcs);
 
     IS_ERR_OK(emitStat);
     return 0;

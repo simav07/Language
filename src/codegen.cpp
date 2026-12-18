@@ -1,24 +1,23 @@
 #include "../include/backend/asm_dsl.h"
+#include "../include/backend/backend.h"
+#include "../include/file_io.h"
 #include "../include/frontend/frontend.h"
-#include "../include/ir.h"
-#include "../include/tree/tree.h"
 
 static const size_t MAX_ASM_COMMENT_LENGTH = 255;
-
-struct Codegen {
-    FILE * stream;
-    const VariableTable * globals;
-    const VariableTable * locals;
-    const FunctionTable * funcs;
-    const NameTable * names;
-    const IRComments * comments;
-    size_t * next_label;
-};
+static const size_t VIDEO_MEMORY_SIZE = 5000;
 
 static err_t EmitBlock(const Codegen * codegen, const treeNode_t * block);
 static err_t EmitCall(const Codegen * codegen, const treeNode_t * node);
 
 static err_t PushParameters(const Codegen * codegen, const treeNode_t * param, const size_t max_count);
+
+void CodegenDtor(Codegen * codegen) {
+
+    if (!codegen) return;
+
+    // The caller owns the stream, IR tables and shared label counter.
+    *codegen = {};
+}
 
 static const Function * FindAsmFunction(const FunctionTable * table, nameId_t id) {
 
@@ -48,8 +47,8 @@ static err_t EmitVariable(const Codegen * codegen, nameId_t id, bool load) {
         const ParserVariable * var = &globals->variables[i];
         if (var->name_index != (size_t)id) continue;
 
-        if (load) ASM_PUSH_MEM(var->memory_offset);
-        else      ASM_POP_MEM(var->memory_offset);
+        if (load) ASM_PUSH_MEM(VIDEO_MEMORY_SIZE + var->memory_offset);
+        else      ASM_POP_MEM(VIDEO_MEMORY_SIZE + var->memory_offset);
         return ERR_OK;
     }
 
@@ -268,7 +267,7 @@ static err_t EmitCall(const Codegen * codegen, const treeNode_t * node) {
             
     nameId_t id = node->value.nameId;
     const Function * function = FindAsmFunction(codegen->funcs, id);
-    if (!function || !function->isDefined)
+    if (!function)
         return ERR_CALL;
 
     size_t offset = codegen->locals ? codegen->locals->size : 0;
@@ -289,7 +288,9 @@ static err_t EmitCall(const Codegen * codegen, const treeNode_t * node) {
     return ERR_OK;
 }
 
-static err_t PushParameters(const Codegen * codegen, const treeNode_t * param, const size_t max_count) {
+static err_t PushParameters(const Codegen * codegen,
+                            const treeNode_t * param, 
+                            const size_t max_count   ) {
 
     ASSERT(codegen);
 
@@ -323,23 +324,33 @@ static err_t PutParameters(const Codegen * codegen) {
     return ERR_OK;
 }
 
-err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
-                  const VariableTable * globals, const FunctionTable * funcs, const IRComments * comments) {
+static err_t EmitLibrary(FILE * stream, const char * filename) {
 
     ASSERT(stream);
+    ASSERT(filename);
+
+    FileStat source = {};
+    IS_ERR_OK(ReadTxtFile(filename, "r", &source));
+
+    int printStat = fprintf(stream, "\n%s\n", (const char *)source.text_ptr);
+    free(source.text_ptr);
+
+    if (printStat < 0) return ERR_FILEWRITE;
+
+    return ERR_OK;
+}
+
+err_t EmitProgram(const Codegen * codegen, const binTree * tree) {
+
+    ASSERT(codegen);
     ASSERT(tree);
     ASSERT(tree->ficPointer);
-    ASSERT(names);
-    ASSERT(globals);
-    ASSERT(funcs);
 
-    size_t next_label = 0;
-    Codegen program = {stream, globals, NULL, funcs, names, comments, &next_label};
-    const Codegen * codegen = &program;
     const treeNode_t * root = tree->ficPointer->left;
+    const NameTable * names = codegen->names;
     const Function * entry = NULL;
 
-    ASM_PUSH("%zu", globals->size);
+    ASM_PUSH("%zu", VIDEO_MEMORY_SIZE + codegen->globals->size);
     ASM_POP_REG(BX);
 
     for (const treeNode_t * seq = root; seq; seq = seq->right) {
@@ -370,5 +381,30 @@ err_t EmitProgram(FILE * stream, const binTree * tree, const NameTable * names,
         IS_ERR_OK(stat);
     }
 
-    return ferror(stream) ? ERR_FILEWRITE : ERR_OK;
+    IS_ERR_OK(EmitLibrary(codegen->stream, "stdlib/graphics.asm"));
+
+    return ERR_OK;
+}
+
+err_t CodegenCtor(Codegen * codegen, FILE * stream, const NameTable * names,
+                  const VariableTable * globals, const FunctionTable * funcs,
+                  const IRComments * comments, size_t * next_label) {
+
+    ASSERT(codegen);
+    ASSERT(stream);
+    ASSERT(names);
+    ASSERT(globals);
+    ASSERT(funcs);
+    ASSERT(comments);
+    ASSERT(next_label);
+
+    codegen->stream     = stream;
+    codegen->globals    = globals;
+    codegen->locals     = NULL;
+    codegen->funcs      = funcs;
+    codegen->names      = names;
+    codegen->comments   = comments;
+    codegen->next_label = next_label;
+
+    return ERR_OK;
 }

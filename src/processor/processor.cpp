@@ -9,14 +9,6 @@ typedef double cmdRes_t;
 
 const size_t nRegisters = 5;
 
-/**
- * Struct for virtual machine that includes stack for all variables,
- * buffer with bytecode, current pc, pc status (changed / not changed),
- * another stack for collect all info about function's calls, and correct returning.
- * 5 registers for quick working with memory.
- * And its own RAM, so we can draw memory contents into the console
- */
-
 struct vmResource {
 
     stack_t stack = {};
