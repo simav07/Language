@@ -1,10 +1,10 @@
 #ifndef DIFF
 #define DIFF
 
-#include "tree/tree.h"
-#include "tree/tree_io.h"
-#include "tree/tree_dump.h"
-#include "file_io.h"
+#include "../tree/tree.h"
+#include "../tree/tree_io.h"
+#include "../tree/tree_dump.h"
+#include "../common/file_io.h"
 #include "operations.h"
 #include "variables.h"
 #include <getopt.h>

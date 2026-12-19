@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 #include <math.h>
-#include "tree/tree.h"
-#include "errors.h"
+#include "../tree/tree.h"
+#include "../common/errors.h"
 
 struct DiffContext;
 

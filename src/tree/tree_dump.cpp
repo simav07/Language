@@ -1,6 +1,6 @@
-#include "../include/array.h"
-#include "../include/tree/tree_dump.h"
-#include "../include/tree/tree_io.h"
+#include "../../include/common/array.h"
+#include "../../include/tree/tree_dump.h"
+#include "../../include/tree/tree_io.h"
 
 #include <time.h>
 #include <direct.h>
@@ -11,7 +11,7 @@ static const size_t MAX_PATH_LEN = 256;
 static const size_t MIN_DUMP_CAPACITY = 16;
 const size_t MAX_NAME_LEN        = 64;
 
-static char pictureFolder[MAX_PATH_LEN] = "graphs";
+static char pictureFolder[MAX_PATH_LEN] = "build/dumps/graphs";
 
 static err_t GeneratePictureName(char * pictureName, size_t length, size_t count, const char * name);
 static err_t GetPicturePath     (const char * folder, const char * name, char * path, size_t length);
@@ -84,8 +84,8 @@ err_t PrepareHTML(FILE ** stream) {
     if (stream == NULL) return ERR_HTML;
     *stream = NULL;
 
-    if (_mkdir("html") != 0 && errno != EEXIST)   return ERR_HTML;
-    if (_mkdir("graphs") != 0 && errno != EEXIST) return ERR_HTML;
+    if (_mkdir("build/dumps/html") != 0 && errno != EEXIST)   return ERR_HTML;
+    if (_mkdir("build/dumps/graphs") != 0 && errno != EEXIST) return ERR_HTML;
 
     time_t now = time(NULL);
     struct tm * date = localtime(&now);
@@ -100,12 +100,12 @@ err_t PrepareHTML(FILE ** stream) {
                              _getpid(), reportCount++);
     if (printStat < 0 || (size_t)printStat >= sizeof(reportName)) return ERR_SNPRINTF;
 
-    err_t pathStat = GetPicturePath("graphs", reportName, pictureFolder, sizeof(pictureFolder));
+    err_t pathStat = GetPicturePath("build/dumps/graphs", reportName, pictureFolder, sizeof(pictureFolder));
     IS_ERR_OK(pathStat);
     if (_mkdir(pictureFolder) != 0) return ERR_HTML;
 
     char htmlPath[MAX_PATH_LEN] = "";
-    printStat = snprintf(htmlPath, sizeof(htmlPath), "html/%s.html", reportName);
+    printStat = snprintf(htmlPath, sizeof(htmlPath), "build/dumps/html/%s.html", reportName);
     if (printStat < 0 || (size_t)printStat >= sizeof(htmlPath)) return ERR_SNPRINTF;
 
     *stream = fopen(htmlPath, "w");
@@ -365,7 +365,7 @@ static void InsertObjectGraph(FILE * stream, const char * picturePath) {
     ASSERT(stream);
     ASSERT(picturePath);
 
-    fprintf(stream, "<a href=\"../%s\"><img src=\"../%s\" "
+    fprintf(stream, "<a href=\"../../../%s\"><img src=\"../../../%s\" "
                     "style=\"display:block;max-width:100%%;max-height:75vh;width:auto;height:auto;\"></a>\n",
                     picturePath, picturePath);
 }

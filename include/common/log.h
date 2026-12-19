@@ -1,7 +1,7 @@
 #ifndef LOG_H
 #define LOG_H
 
-#include "tree/tree.h"
+#include "../tree/tree.h"
 
 #ifdef _LOGGING
 #define DIF_LOGGING(stream, node, table) (PrintDifLogInfo(stream, node, table, __FILE__, __LINE__, __PRETTY_FUNCTION__))

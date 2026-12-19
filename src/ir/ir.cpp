@@ -1,12 +1,12 @@
 #include <direct.h>
 #include <errno.h>
 #include <ctype.h>
-#include "../include/ir.h"
-#include "../include/file_io.h"
-#include "../include/frontend/frontend.h"
-#include "../include/tree/tree_io.h"
+#include "../../include/ir/ir.h"
+#include "../../include/common/file_io.h"
+#include "../../include/frontend/frontend.h"
+#include "../../include/tree/tree_io.h"
 
-const char * IR_FOLDER = "IR";
+const char * IR_FOLDER = "build/ir";
 
 const char * IR_AST_TITLE   = "#AST:";
 const char * IR_NAMES_TITLE = "#NAMES:";

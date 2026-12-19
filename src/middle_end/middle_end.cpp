@@ -1,6 +1,6 @@
-#include "include/frontend/frontend.h"
-#include "include/ir.h"
-#include "include/middle_end/optimizer.h"
+#include "../../include/frontend/frontend.h"
+#include "../../include/ir/ir.h"
+#include "../../include/middle_end/optimizer.h"
 
 int main() {
 
@@ -10,7 +10,7 @@ int main() {
     FunctionTable funcs = {};
     IRComments comments = {};
 
-    err_t readStat = ReadProgramIR("IR/test_ir.txt", &tree, &names, &globals, &funcs, &comments);
+    err_t readStat = ReadProgramIR("build/ir/test_ir.txt", &tree, &names, &globals, &funcs, &comments);
     IS_ERR_OK(readStat);
 
     Parser parser = {};

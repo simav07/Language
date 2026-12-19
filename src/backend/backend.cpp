@@ -1,10 +1,10 @@
-#include "include/frontend/frontend.h"
-#include "include/backend/backend.h"
+#include "../../include/frontend/frontend.h"
+#include "../../include/backend/backend.h"
 
 int main(int argc, char * argv[]) {
 
     if (argc > 2) return ERR_INPUT;
-    const char * filename = (argc == 2) ? argv[1] : "IR/test_ir.txt";
+    const char * filename = (argc == 2) ? argv[1] : "build/ir/test_ir.txt";
 
     binTree tree = {};
     NameTable names = {};
@@ -16,7 +16,7 @@ int main(int argc, char * argv[]) {
     IS_ERR_OK(readStat);
 
     err_t emitStat = ERR_FILEOPEN;
-    FILE * asm_file = fopen("IR/test_ir.asm", "w");
+    FILE * asm_file = fopen("build/ir/test_ir.asm", "w");
     if (asm_file) {
         Codegen codegen = {};
         size_t next_label = 0;

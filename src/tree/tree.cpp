@@ -1,6 +1,6 @@
-#include "../include/tree/tree.h"
-#include "../include/tree/tree_io.h"
-#include "../include/operations.h"
+#include "../../include/tree/tree.h"
+#include "../../include/tree/tree_io.h"
+#include "../../include/differentiator/operations.h"
 
 err_t NodeVerify(const treeNode_t * node) {
 

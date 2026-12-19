@@ -1,6 +1,6 @@
 #include <ctype.h>
 
-#include "../../include/array.h"
+#include "../../include/common/array.h"
 #include "../../include/frontend/frontend.h"
 
 struct OperParams {
@@ -78,7 +78,7 @@ err_t RunTokenizer(Tokenizer * tkn) {
                 ReadNumber(tkn);
                 break;
 
-            case STATE_ERROR:
+            case (STATE_ERROR):
                 fprintf(stderr, "Lexical error at byte %zu\n", tkn->cursor);
                 return ERR_GET_LEXEME;
             default:

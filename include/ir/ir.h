@@ -23,13 +23,11 @@ Functions format: (#FUNCTIONS)
 
 */
 
-#include "errors.h"
-#include "tree/tree.h"
+#include "../common/errors.h"
+#include "../tree/tree.h"
+#include "tables.h"
 
 struct Parser;
-struct VariableTable;
-struct FunctionTable;
-struct Comment;
 
 struct IRComments {
     Comment * items;

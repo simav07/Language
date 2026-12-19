@@ -1,5 +1,5 @@
-#include "../include/array.h"
-#include "../include/variables.h"
+#include "../../include/common/array.h"
+#include "../../include/differentiator/variables.h"
 
 static const size_t DEFAULT_SIZE = 8;
 

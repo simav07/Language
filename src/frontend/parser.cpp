@@ -3,8 +3,8 @@
 #include "../../include/frontend/frontend.h"
 
 #include <ctype.h>
-#include "../../include/operations.h"
-#include "../../include/colors.h"
+#include "../../include/differentiator/operations.h"
+#include "../../include/common/colors.h"
 #include "../../include/frontend/parser.h"
 #include "../../include/frontend/lexer.h"
 

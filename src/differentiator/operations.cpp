@@ -1,5 +1,5 @@
-#include "../include/operations.h"
-#include "../include/diff.h"
+#include "../../include/differentiator/operations.h"
+#include "../../include/differentiator/diff.h"
 // #include "../include/report.h"
 
 static err_t CalcAdd   (constValue_t left, constValue_t right, constValue_t * result);

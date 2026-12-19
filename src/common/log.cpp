@@ -1,6 +1,6 @@
-#include "../include/log.h"
-#include "../include/debug.h"
-#include "../include/tree/tree_dump.h"
+#include "../../include/common/log.h"
+#include "../../include/common/debug.h"
+#include "../../include/tree/tree_dump.h"
 
 void PrintDifLogInfo(FILE * logStream, const treeNode_t * node, const VarTable * table,
                      const char * file, int line, const char * func) {

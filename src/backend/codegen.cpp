@@ -1,7 +1,7 @@
-#include "../include/backend/asm_dsl.h"
-#include "../include/backend/backend.h"
-#include "../include/file_io.h"
-#include "../include/frontend/frontend.h"
+#include "../../include/backend/asm_dsl.h"
+#include "../../include/backend/backend.h"
+#include "../../include/common/file_io.h"
+#include "../../include/frontend/frontend.h"
 
 static const size_t MAX_ASM_COMMENT_LENGTH = 255;
 static const size_t VIDEO_MEMORY_SIZE = 5000;

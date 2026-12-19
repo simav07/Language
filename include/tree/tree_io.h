@@ -2,8 +2,8 @@
 #define TREE_IO
 
 #include "tree.h"
-#include "../errors.h"
-#include "../variables.h"
+#include "../common/errors.h"
+#include "../differentiator/variables.h"
 #include "../frontend/frontend.h"
 
 #define LEN_LIMIT "127"

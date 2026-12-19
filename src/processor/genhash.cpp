@@ -1,11 +1,11 @@
 typedef int err_t;
 
-#include "../../include/file_io.h"
-#include "../../include/colors.h"
-#include "../../include/errors.h"
+#include "../../include/common/file_io.h"
+#include "../../include/common/colors.h"
+#include "../../include/common/errors.h"
 
-const char * COMMANDS_SOURCE    = "comsrc.txt";     //! File with commands for assembler
-const char * HASH_COMMANDS_FILE = "hashcommands.h"; //! Auto-generated file with enum of hash values
+const char * COMMANDS_SOURCE    = "src/processor/comsrc.txt";     //! File with commands for assembler
+const char * HASH_COMMANDS_FILE = "include/processor/hashcommands.h"; //! Auto-generated file with enum of hash values
 
 //! Making a enum with hash values of all commands in the "commandsFile"
 err_t WriteHashCom(const char * source, const char * commandsFile);

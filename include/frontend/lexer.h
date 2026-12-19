@@ -3,7 +3,7 @@
 
 #include "../tree/tree.h"
 // #include "variables.h"
-#include "../errors.h"
+#include "../common/errors.h"
 #include "tokens.h"
 
 struct Lexeme {

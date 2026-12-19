@@ -1,8 +1,9 @@
 #ifndef BACKEND_H
 #define BACKEND_H
 
-#include "../operations.h"
-#include "../colors.h"
+#include "../differentiator/operations.h"
+#include "../common/colors.h"
+#include "../ir/tables.h"
 #include "lexer.h"
 #include "parser.h"
 #include "tokens.h"
@@ -87,50 +88,6 @@ GetP()
                               // ASSERT(parser->cursor <= parser->max_size)
 
 const size_t MIN_TABLE_CAPACITY = 10;
-
-struct Name {
-    char * name;
-};
-struct Function;
-
-struct NameTable {
-    Name * names;
-
-    size_t size;
-    size_t capacity;
-};
-
-struct ParserVariable {
-    size_t name_index;
-    size_t memory_offset;
-    bool is_global;
-    Function * owner;
-};
-
-struct VariableTable {
-
-    ParserVariable * variables;
-    size_t size;
-    size_t capacity;
-};
-
-struct Function {
-
-    funcId_t name_id;
-
-    size_t args_count;
-
-    VariableTable * local_table;
-
-    bool isDefined;
-};
-
-struct FunctionTable {
-    Function * functions;
-    
-    size_t size;
-    size_t capacity;
-};
 
 struct Parser {
 

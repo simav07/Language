@@ -3,8 +3,8 @@ typedef double cmdRes_t;
 
 #include "../../include/processor/stack.h"
 #include "../../include/processor/commands.h"
-#include "../../include/file_io.h"
-#include "../../include/hashcommands.h"
+#include "../../include/common/file_io.h"
+#include "../../include/processor/hashcommands.h"
 #include <windows.h>
 
 const size_t nRegisters = 5;
@@ -48,7 +48,7 @@ const size_t RAM_CELL_BAD_APPLE = 6999;
 
 //! #define VMDump for debug
 
-const char FILE_STACKDUMP[] = "dump.txt";
+const char FILE_STACKDUMP[] = "build/dumps/dump.txt";
 
 void VmDump(FILE * stream, vmResource * virtualMachine);
 

@@ -1,7 +1,7 @@
 #ifndef LANGUAGE_BACKEND_H
 #define LANGUAGE_BACKEND_H
 
-#include "../ir.h"
+#include "../ir/ir.h"
 
 struct Codegen {
     FILE * stream;

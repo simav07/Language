@@ -1,9 +1,9 @@
-#include "../include/tree/tree_io.h"
-#include "../include/file_io.h"
-#include "../include/operations.h"
+#include "../../include/tree/tree_io.h"
+#include "../../include/common/file_io.h"
+#include "../../include/differentiator/operations.h"
 // #include "../include/variables.h"
-#include "../include/frontend/lexer.h"
-#include "../include/ir.h"
+#include "../../include/frontend/lexer.h"
+#include "../../include/ir/ir.h"
 
 #include <charconv>
 #include <ctype.h>

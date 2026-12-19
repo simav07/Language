@@ -1,6 +1,6 @@
-#include "../include/diff.h"
-#include "../include/variables.h"
-#include "../include/log.h"
+#include "../../include/differentiator/diff.h"
+#include "../../include/differentiator/variables.h"
+#include "../../include/common/log.h"
 
 #include <errno.h>
 

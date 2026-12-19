@@ -5,9 +5,9 @@ typedef int err_t;
 #include <limits.h>
 #include <getopt.h>
 
-#include "../../include/file_io.h"
+#include "../../include/common/file_io.h"
 #include "../../include/processor/commands.h"
-#include "../../include/hashcommands.h"
+#include "../../include/processor/hashcommands.h"
 
 const int MAX_COMMAND_LEN = 256;
 
@@ -68,10 +68,10 @@ const char * CMD_FLAG_ASM = "--asmsource";
 const char * CMD_FLAG_BC  = "--bytecode";
 
 //! Default filename for writing a byte code 
-static const char * PROG_BYTECODE_FILE = "bcode.bin";
+static const char * PROG_BYTECODE_FILE = "build/ir/bcode.bin";
 
 //! Default filename for writing a code listing
-static const char * ASM_LIST_FILE = "listing.asm";
+static const char * ASM_LIST_FILE = "build/dumps/listing.asm";
 
 char * BYTECODE_FILENAME = NULL;
 

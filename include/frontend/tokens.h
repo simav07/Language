@@ -2,8 +2,7 @@
 #define TOKENS_H
 
 #include "../tree/tree.h"
-
-struct NameTable;
+#include "../ir/tables.h"
 
 enum LexerState {
     WAIT_ALL,
@@ -20,13 +19,6 @@ struct Token {
     size_t position;
     const treeNode_t * statement;
     const treeNode_t * statement_end;
-};
-
-struct Comment {
-    char * text;
-    size_t position;
-    size_t next_token;
-    const treeNode_t * node;
 };
 
 struct Tokenizer {

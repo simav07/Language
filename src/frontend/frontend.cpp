@@ -1,8 +1,8 @@
-#include "include/frontend/frontend.h"
-#include "include/tree/tree_io.h"
-#include "include/tree/tree_dump.h"
-#include "include/file_io.h"
-#include "include/ir.h"
+#include "../../include/frontend/frontend.h"
+#include "../../include/tree/tree_io.h"
+#include "../../include/tree/tree_dump.h"
+#include "../../include/common/file_io.h"
+#include "../../include/ir/ir.h"
 
 #include <getopt.h>
 
@@ -12,7 +12,7 @@ int main(int argc, char * argv[]) {
 
     FileStat source = {};
 
-    const char * filename = "draw.wand";
+    const char * filename = "examples/draw.wand";
     err_t argv_stat = ArgvParser(argc, argv, &filename);
     if (argv_stat != ERR_OK) {
         fprintf(stderr, "Usage: %s [--source <file>]\n", argv[0]);

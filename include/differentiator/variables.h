@@ -1,7 +1,7 @@
 #ifndef VAR_H
 #define VAR_H
 
-#include "tree/tree.h"
+#include "../tree/tree.h"
 
 typedef struct VarTable varTable_t;
 

@@ -7,9 +7,9 @@
 #include <stdint.h>
 #include <math.h>
 
-#include "../debug.h"
-#include "../colors.h"
-#include "../errors.h"
+#include "../common/debug.h"
+#include "../common/colors.h"
+#include "../common/errors.h"
 
 struct VarTable;
 struct NameTable;

@@ -17,8 +17,8 @@ typedef double stackElem_t;
 
 #endif
 
-#include "../colors.h"
-#include "../errors.h"
+#include "../common/colors.h"
+#include "../common/errors.h"
 
 #include <stdio.h>
 #include <ctype.h>
@@ -71,7 +71,7 @@ struct stack_t {
 };
 
 //! Filename for logging
-const char LOGFILE_NAME[] = "MyLogfile.txt";
+const char LOGFILE_NAME[] = "build/dumps/MyLogfile.txt";
 
 //!-------------------------------------------------------------------------
 //! LOGGING
