@@ -4,6 +4,6 @@ g++ src/frontend/frontend.cpp src/frontend/lexer.cpp src/differentiator/operatio
 src/differentiator/variables.cpp src/differentiator/diff.cpp src/common/log.cpp ^
 src/common/directory.cpp src/common/file_io.cpp src/tree/tree.cpp ^
 src/frontend/parser_rules.cpp src/frontend/parser.cpp src/tree/tree_io.cpp ^
-src/ir/ir.cpp -DMYDEBUG -o build/bin/frontend.exe
+src/ir/ir.cpp -DMYDEBUG -o frontend.exe || exit /b 1
 
-.\build\bin\frontend.exe %*
+frontend.exe %*

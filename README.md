@@ -90,4 +90,4 @@ The script builds and runs all four stages of the compiler. The expected output 
 run.bat --source examples/fibonacci.wand --graph
 ```
 
-Executable files are generated in ``build/bin/``, IR, assembly and bytecode in ``build/ir/``, and dumps in ``build/dumps/``.
+Executable files are generated in the project root, IR, assembly and bytecode in ``build/ir/``, and dumps in ``build/dumps/``.

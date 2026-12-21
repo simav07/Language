@@ -6,6 +6,7 @@ typedef int err_t;
 #include <getopt.h>
 
 #include "../../include/common/file_io.h"
+#include "../../include/common/directory.h"
 #include "../../include/processor/commands.h"
 #include "../../include/processor/hashcommands.h"
 
@@ -161,6 +162,8 @@ int main(int argc, char * argv[]) {
 err_t AsmCtor(Assembler * assembler) {
 
     ASSERT(assembler);
+
+    if (assembler->isListing && CreateDir("build/dumps") != 0) return ERR_FILEOPEN;
 
     err_t prepareAsmStat = PrepareAsmSource(&(assembler->fAsmSource), assembler->readFrom, assembler->writeTo);
     if (prepareAsmStat != ERR_OK) {

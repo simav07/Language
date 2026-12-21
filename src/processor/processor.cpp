@@ -4,6 +4,7 @@ typedef double cmdRes_t;
 #include "../../include/processor/stack.h"
 #include "../../include/processor/commands.h"
 #include "../../include/common/file_io.h"
+#include "../../include/common/directory.h"
 #include "../../include/processor/hashcommands.h"
 
 const size_t nRegisters = 5;
@@ -145,6 +146,8 @@ err_t VmCtor(vmResource * virtualMachine, char * byteCodeFile) {
 
     ASSERT(byteCodeFile);
     ASSERT(virtualMachine);
+
+    if (CreateDir("build/dumps") != 0) return ERR_FILEOPEN;
 
     virtualMachine->pc = 0;
  
