@@ -805,9 +805,9 @@ void AsmListing(Assembler * assembler, ArgValues newValues, uint8_t newCommandCo
 
     ASSERT(assembler);
 
-    size_t addressStrLen = 20;
-    size_t bitStrLen     = 26;
-    size_t srcLineLen    = 26;
+    const size_t addressStrLen = 20;
+    const size_t bitStrLen     = 26;
+    const size_t srcLineLen    = 26;
 
     char addressLine[addressStrLen] = "";
     snprintf(addressLine, addressStrLen, "%#06zx", count);

@@ -1,5 +1,4 @@
-#include <direct.h>
-#include <errno.h>
+#include <filesystem>
 #include <ctype.h>
 #include "../../include/ir/ir.h"
 #include "../../include/common/file_io.h"
@@ -24,18 +23,23 @@ err_t PreapareIR(FILE ** stream, const char * ir_name) {
     ASSERT(stream);
     ASSERT(ir_name);
 
-    int create_folder = _mkdir(IR_FOLDER);
-    if (create_folder != 0 && errno != EEXIST)
-        return ERR_FOLD;
+    std::error_code error;
+    std::filesystem::create_directories(IR_FOLDER, error);
+    if (error) return ERR_FOLD;
 
     size_t str_length = strlen(IR_FOLDER) + strlen(ir_name) + 2;
-    char source_path[str_length] = "";
+    char * source_path = (char *)calloc(str_length, sizeof(char));
+    if (!source_path) return ERR_MEMORY;
+
     int sn_stat = snprintf(source_path, str_length, 
-                           "%s\\%s", IR_FOLDER, ir_name);
-    if (sn_stat > str_length || sn_stat < 0)
+                           "%s/%s", IR_FOLDER, ir_name);
+    if (sn_stat < 0 || (size_t)sn_stat >= str_length) {
+        free(source_path);
         return ERR_FILEOPEN;
+    }
 
     FILE * file = fopen(source_path, "w");
+    free(source_path);
     if (!file)
         return ERR_FILEOPEN;
 

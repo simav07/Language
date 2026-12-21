@@ -5,7 +5,6 @@ typedef double cmdRes_t;
 #include "../../include/processor/commands.h"
 #include "../../include/common/file_io.h"
 #include "../../include/processor/hashcommands.h"
-#include <windows.h>
 
 const size_t nRegisters = 5;
 
@@ -446,7 +445,6 @@ err_t Pop(vmResource * virtualMachine, stackElem_t * result) {
     if (*result == RAM_CELL_BAD_APPLE) {
         printf(GREEN);
         DrawRam(virtualMachine); 
-        Sleep(33);  // 1000 / 30 fps
         printf(RESET);
     }
 

@@ -3,9 +3,7 @@
 #include "../../include/tree/tree_io.h"
 
 #include <time.h>
-#include <direct.h>
-#include <process.h>
-#include <errno.h>
+#include <filesystem>
 
 static const size_t MAX_PATH_LEN = 256;
 static const size_t MIN_DUMP_CAPACITY = 16;
@@ -84,8 +82,11 @@ err_t PrepareHTML(FILE ** stream) {
     if (stream == NULL) return ERR_HTML;
     *stream = NULL;
 
-    if (_mkdir("build/dumps/html") != 0 && errno != EEXIST)   return ERR_HTML;
-    if (_mkdir("build/dumps/graphs") != 0 && errno != EEXIST) return ERR_HTML;
+    std::error_code error;
+    std::filesystem::create_directories("build/dumps/html", error);
+    if (error) return ERR_HTML;
+    std::filesystem::create_directories("build/dumps/graphs", error);
+    if (error) return ERR_HTML;
 
     time_t now = time(NULL);
     struct tm * date = localtime(&now);
@@ -93,16 +94,20 @@ err_t PrepareHTML(FILE ** stream) {
 
     static size_t reportCount = 0;
     char reportName[MAX_PATH_LEN] = "";
-    int printStat = snprintf(reportName, sizeof(reportName),
-                             "%04d%02d%02d_%02d%02d%02d_%d_%zu",
+    int printStat = 0;
+    while (true) {
+        printStat = snprintf(reportName, sizeof(reportName),
+                             "%04d%02d%02d_%02d%02d%02d_%zu",
                              date->tm_year + 1900, date->tm_mon + 1, date->tm_mday,
                              date->tm_hour, date->tm_min, date->tm_sec,
-                             _getpid(), reportCount++);
-    if (printStat < 0 || (size_t)printStat >= sizeof(reportName)) return ERR_SNPRINTF;
+                             reportCount++);
+        if (printStat < 0 || (size_t)printStat >= sizeof(reportName)) return ERR_SNPRINTF;
 
-    err_t pathStat = GetPicturePath("build/dumps/graphs", reportName, pictureFolder, sizeof(pictureFolder));
-    IS_ERR_OK(pathStat);
-    if (_mkdir(pictureFolder) != 0) return ERR_HTML;
+        err_t pathStat = GetPicturePath("build/dumps/graphs", reportName, pictureFolder, sizeof(pictureFolder));
+        IS_ERR_OK(pathStat);
+        if (std::filesystem::create_directories(pictureFolder, error)) break;
+        if (error) return ERR_HTML;
+    }
 
     char htmlPath[MAX_PATH_LEN] = "";
     printStat = snprintf(htmlPath, sizeof(htmlPath), "build/dumps/html/%s.html", reportName);
@@ -153,7 +158,9 @@ err_t TreeDump(FILE * stream, const treeNode_t * node, const NameTable * table) 
     IS_ERR_OK(nameStat);
     err_t pathStat = GetPicturePath(pictureFolder, pictureName, picturePath, sizeof(picturePath));
     IS_ERR_OK(pathStat);
-    if (_mkdir(pictureFolder) != 0 && errno != EEXIST) return ERR_HTML;
+    std::error_code error;
+    std::filesystem::create_directories(pictureFolder, error);
+    if (error) return ERR_HTML;
 
     fprintf(stream, "</pre>\n<details>\n<summary>Node Dump</summary>\n<pre>\n");
     err_t textStat = WriteTextDump(stream, node, table);

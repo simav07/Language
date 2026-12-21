@@ -161,12 +161,16 @@ static void ReadIdentifier(Tokenizer * tkn) {
 
     TKN_ASSERT(tkn);
 
-    char * name = NULL;
+    const char * begin = *tkn->buffer;
+    int length = 0;
     int offset = 0;
 
-    int count = sscanf(*tkn->buffer, "%m[A-Za-z_0-9] %n", &name, &offset);
-    if (count != 1)
-        return SetLexerError(tkn);
+    sscanf(begin, "%*[A-Za-z_0-9]%n %n", &length, &offset);
+    if (!length) return SetLexerError(tkn);
+
+    char * name = (char *)calloc((size_t)length + 1, sizeof(char));
+    if (!name) return SetLexerError(tkn);
+    memcpy(name, begin, length);
 
     const Operator * oper = NULL;
     const Separator * separator = NULL;

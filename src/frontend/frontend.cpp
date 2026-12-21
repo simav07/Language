@@ -6,16 +6,17 @@
 
 #include <getopt.h>
 
-static err_t ArgvParser(int argc, char * argv[], const char ** filename);
+static err_t ArgvParser(int argc, char * argv[], const char ** filename, bool * graph);
 
 int main(int argc, char * argv[]) {
 
     FileStat source = {};
 
     const char * filename = "examples/draw.wand";
-    err_t argv_stat = ArgvParser(argc, argv, &filename);
+    bool graph = false;
+    err_t argv_stat = ArgvParser(argc, argv, &filename, &graph);
     if (argv_stat != ERR_OK) {
-        fprintf(stderr, "Usage: %s [--source <file>]\n", argv[0]);
+        fprintf(stderr, "Usage: %s [--source <file>] [--graph]\n", argv[0]);
         return argv_stat;
     }
 
@@ -47,11 +48,11 @@ int main(int argc, char * argv[]) {
 
     IS_ERR_OK(ParseExpression(&parser, &tree));
 
-    FILE * stream = NULL;
-
-    IS_ERR_OK(PrepareHTML(&stream));
-
-    TreeDump(stream, tree.ficPointer, parser.name_table);
+    if (graph) {
+        FILE * stream = NULL;
+        IS_ERR_OK(PrepareHTML(&stream));
+        TreeDump(stream, tree.ficPointer, parser.name_table);
+    }
 
     FILE * ir_file = NULL;
     IS_ERR_OK(PreapareIR(&ir_file, "test_ir.txt"));
@@ -63,23 +64,26 @@ int main(int argc, char * argv[]) {
     TreeDtor(&tree);
 }
 
-static err_t ArgvParser(int argc, char * argv[], const char ** filename) {
+static err_t ArgvParser(int argc, char * argv[], const char ** filename, bool * graph) {
 
     ASSERT(argv);
     ASSERT(*argv);
     ASSERT(filename);
+    ASSERT(graph);
 
     struct option longOptions[] = {
         {"source", required_argument, 0, 's'},
+        {"graph",  no_argument,       0, 'g'},
         {0, 0, 0, 0}
     };
 
     int flag = 0;
     int optIndex = 0;
 
-    while ((flag = getopt_long(argc, argv, "s:", longOptions, &optIndex)) != -1) {
+    while ((flag = getopt_long(argc, argv, "s:g", longOptions, &optIndex)) != -1) {
         switch (flag) {
             case ('s'): *filename = optarg; break;
+            case ('g'): *graph = true; break;
             default: return ERR_INPUT;
         }
     }

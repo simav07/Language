@@ -7,7 +7,7 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo,
     ASSERT(mode);
     ASSERT(fileInfo);
 
-    struct _stat fileStat = {};
+    struct stat fileStat = {};
 
     const char * openMode = mode;
     if (strcmp(mode, "br") == 0) {
@@ -21,7 +21,7 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo,
         return ERR_READ_DATA;
     }
 
-    if (_stat(filename, &fileStat) == -1) {
+    if (stat(filename, &fileStat) == -1) {
         int savedErrno = errno;
         fclose(file_p);
         PrintErrno(filename, savedErrno);
