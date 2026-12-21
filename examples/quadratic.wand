@@ -1,0 +1,97 @@
+# ========================= Solving the quadratic equation ======================
+
+spell Hogwarts()!
+spell Linear(Ron, Hermione)!
+spell Quadratic(Harry, Ron, Hermione)!
+
+# Linear equation 
+
+spell Linear(Ron, Hermione)
+alohomora
+    revelio (Ron)
+    alohomora
+        sonorus(1)!
+        sonorus(0 - Hermione / Ron)!
+    colloportus
+    confundo
+
+    alohomora
+        
+        revelio (Hermione)
+        alohomora
+            # No roots
+            sonorus(0)!
+        colloportus
+        confundo
+
+        alohomora
+            # Infinity root amount
+            sonorus(888)!
+        colloportus
+    colloportus
+    portus 0!
+colloportus
+
+spell Quadratic(Harry, Ron, Hermione)
+alohomora
+    accio D imperio Ron * Ron - 4 * Harry * Hermione!
+
+    revelio (D < 0)
+    alohomora
+        sonorus(0)!
+        portus 0!
+    colloportus
+
+    # Two roots
+    revelio (D > 0)
+    alohomora
+        # Choose the sign to avoid subtracting nearly equal numbers.
+        accio root imperio Radix(D)!
+        revelio (Ron < 0)
+        alohomora
+            root imperio -root!
+        colloportus
+
+        accio q imperio -(Ron + root) / 2!
+        accio x1 imperio q / Harry!
+        accio x2 imperio 0 + Hermione / q!
+
+        sonorus(2)!
+        revelio (x1 < x2)
+        alohomora
+            sonorus(x1)!
+            sonorus(x2)!
+        colloportus
+        confundo
+        alohomora
+            sonorus(x2)!
+            sonorus(x1)!
+        colloportus
+        portus 0!
+    colloportus
+    
+    sonorus(1)!
+
+    sonorus(0 - Ron / (2 * Harry))!
+    
+    portus 0!
+colloportus
+
+spell Hogwarts()
+
+alohomora
+
+    # User's coeffs of quadratic equation
+
+    accio Harry imperio Imputus()!
+    accio Ron   imperio Imputus()!
+    accio Hermione imperio Imputus()!
+
+    revelio (Harry)
+    alohomora
+        portus Quadratic(Harry, Ron, Hermione)!
+    colloportus
+
+    portus Linear(Ron, Hermione)!
+    
+colloportus

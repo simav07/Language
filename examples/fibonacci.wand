@@ -1,0 +1,37 @@
+# =========================== Fibonacci numbers ===============================
+
+spell Hogwarts()!
+spell fibonacci(n)!
+
+spell fibonacci(n)
+alohomora
+    revelio (n < 0)
+    alohomora
+        portus -1!
+    colloportus
+
+    revelio (n < 2)
+    alohomora
+        portus n!
+    colloportus
+    confundo
+    alohomora
+        portus fibonacci(n - 1) + fibonacci(n - 2)!
+    colloportus
+colloportus
+
+spell Hogwarts()
+alohomora
+    
+    accio i imperio 0!
+
+    # Calculate the first 7 fibonacci numbers
+
+    timeturner (i < 8)
+    alohomora
+        sonorus(fibonacci(i))!
+        i imperio i + 1!
+    colloportus
+
+    portus 0!
+colloportus

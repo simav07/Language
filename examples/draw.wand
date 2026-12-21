@@ -1,0 +1,7 @@
+spell Patronus(x, y, radius)!
+spell Hogwarts()!
+
+spell Hogwarts()
+alohomora
+    portus Patronus(50, 25, 10)!
+colloportus
